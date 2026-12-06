@@ -329,7 +329,7 @@
         hightlightActive()
 
         // sort
-        let sortType = $sorted.media?.type || "name"
+        let sortType = $sorted.media?.type || "custom"
         if (sortType === "name") localFilteredFiles = sortFilenames(localFilteredFiles)
         else if (sortType === "name_des") localFilteredFiles = localFilteredFiles.reverse()
         else if (sortType === "created") localFilteredFiles = localFilteredFiles.sort((a, b) => (a.isFolder || b.isFolder ? 1 : b.stats.birthtimeMs - a.stats.birthtimeMs))
@@ -351,7 +351,7 @@
 
     // DROP FILES / REORDER
 
-    $: customOrder = ($sorted.media?.type || "name") === "custom"
+    $: customOrder = ($sorted.media?.type || "custom") === "custom"
 
     // dragging a card from this list also contains "Files" (local images), so only drags from outside the app count
     let internalDrag = false

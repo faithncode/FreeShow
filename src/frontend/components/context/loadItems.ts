@@ -404,7 +404,7 @@ function setContextData(key: string, data: boolean | string | number) {
 }
 
 function sortItems(items: ContextMenuItem[], id: "shows" | "projects" | "media") {
-    const type = get(sorted)[id]?.type || "name"
+    const type = get(sorted)[id]?.type || (id === "media" ? "custom" : "name")
 
     items = [
         { id: "name", label: "sort.name", icon: "text", enabled: type === "name" },
