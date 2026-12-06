@@ -2,10 +2,10 @@ import { get } from "svelte/store"
 import { Main } from "../../../types/IPC/Main"
 import type { Action } from "../../../types/Show"
 import { sendMain } from "../../IPC/main"
-import { actions } from "../../stores"
+import { actions, os } from "../../stores"
 import { runAction } from "./actions"
 import { getNumpadDevice, receivedNumpad } from "./numpad"
-import { isNumpadDigit } from "./numpadKeys"
+import { createReportParser, isNumpadDigit } from "./numpadKeys"
 
 const activePaths = new Set<string>()
 
@@ -51,11 +51,26 @@ export function hidInListen() {
     })
 }
 
+// macOS: the numpad is read as a keyboard, so its reports are turned into key presses
+const reportParser = createReportParser()
+
 export function receivedHid(msg: { path?: string; data: number[] } | number[]) {
     const path = (msg as any)?.path?.toLowerCase()
     const data: number[] = Array.isArray(msg) ? msg : (msg as any)?.data || []
     if (!data.length) return
 
+    const isKeyboardReport = !!path && get(os).platform !== "win32" && (getNumpadDevice().toLowerCase() === path || !!detection?.paths.some((a) => a.toLowerCase() === path))
+    if (isKeyboardReport) {
+        reportParser.parse(path, data).forEach((key) => receivedKey(path, key))
+        return
+    }
+
+    // key releases are only needed by the numpad
+    if (data.every((value) => !value)) return
+    receivedKey(path, data)
+}
+
+function receivedKey(path: string | undefined, data: number[]) {
     // while detecting, key presses don't run anything
     const detected = detection?.paths.find((a) => a.toLowerCase() === path)
     if (detection && detected) {
