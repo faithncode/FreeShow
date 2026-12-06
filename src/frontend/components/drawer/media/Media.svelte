@@ -350,6 +350,15 @@
         if (!keepScroll) scrollElem?.scrollTo(0, 0)
     }
 
+    // the list is drawn again (and scrolled to the top) when this changes, except after reordering
+    let listKey = 0
+    let reordering = false
+    $: if (searchedFiles) updateListKey()
+    // (reordering is read here so it is not a dependency)
+    function updateListKey() {
+        if (!reordering) listKey++
+    }
+
     // DROP FILES / REORDER
 
     $: customOrder = ($sorted.media?.type || "custom") === "custom"
@@ -415,11 +424,10 @@
             })
             return a
         })
-        const scrollTop = scrollElem?.scrollTop || 0
+        reordering = true
         filterFiles(true)
-        // the list is drawn again, so the place in it is kept
         await tick()
-        scrollElem?.scrollTo(0, scrollTop)
+        reordering = false
     }
 
     // search
@@ -667,7 +675,7 @@
             </div>
         {:else if searchedFiles.length}
             <div class="context #media" style="display: contents;">
-                {#key searchedFiles}
+                {#key listKey}
                     {#if $mediaOptions.mode === "grid"}
                         <MediaGrid items={searchedFiles} columns={$mediaOptions.columns} let:item>
                             {#if item.isFolder}
