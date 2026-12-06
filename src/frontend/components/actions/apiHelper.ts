@@ -194,6 +194,12 @@ function getStanzaShortcutKey(showId: string, showRef: ReturnType<typeof getLayo
 // "queue" (default): the stanza waits in the "next unseen" box until Next is pressed
 // "peek": the stanza is shown as current on stage right away and the stage syncs back after a few seconds
 let peekSyncTimer: ReturnType<typeof setTimeout> | null = null
+// seconds from the connect settings (default 7), used for the stage peek and the alert on the main screen
+function getPeekMs() {
+    const seconds = Number(get(special).stagePeekDuration)
+    return (seconds >= 1 && seconds <= 60 ? seconds : 7) * 1000
+}
+
 function applyRequestMode() {
     if (peekSyncTimer) clearTimeout(peekSyncTimer)
     peekSyncTimer = null
@@ -201,9 +207,8 @@ function applyRequestMode() {
     const settings = get(special)
     if (settings.stageRequestMode !== "peek") return
 
-    const seconds = Number(settings.stagePeekDuration)
     stageRequests.showNow()
-    peekSyncTimer = setTimeout(() => stageRequests.sync(), (seconds >= 1 && seconds <= 60 ? seconds : 7) * 1000)
+    peekSyncTimer = setTimeout(() => stageRequests.sync(), getPeekMs())
 }
 
 export function peekStanzaAction(data: { key?: string; index?: number; layoutIndex?: number; groupId?: string; until?: number }) {
@@ -235,7 +240,7 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
         // the same key is shown for the numpad and the phone: the one pressed to show it on the main screen
         const shortcutKey = getStanzaShortcutKey(currentShowId, showRef, targetIndex) || data.key || ""
         const stanzaLabel = rawGroupName ? rawGroupName.trim() : shortcutKey ? `Key ${shortcutKey.toUpperCase()}` : `Slide ${targetIndex + 1}`
-        const untilTime = data.until || (Date.now() + 7000)
+        const untilTime = data.until || (Date.now() + getPeekMs())
 
         // Eye-catching top-right alert for the lyrics operator
         singerAlert.set({
@@ -257,7 +262,7 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
             stanza: data.key.toUpperCase(),
             key: data.key,
             timestamp: Date.now(),
-            until: Date.now() + 7000
+            until: Date.now() + getPeekMs()
         })
         newToast(`🎤 Singer requested: ${data.key.toUpperCase()}`)
     }
