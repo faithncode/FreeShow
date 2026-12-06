@@ -48,7 +48,7 @@
     import { isOutputRecording } from "../drawer/live/recorder"
     import { keysToID } from "../helpers/array"
     import Icon from "../helpers/Icon.svelte"
-    import { getExtension, getMediaType } from "../helpers/media"
+    import { getExtension, getMediaLayerType, getMediaType } from "../helpers/media"
     import { getLayoutRef, getSlideHighlightIndexes } from "../helpers/show"
     import { _show } from "../helpers/shows"
     import T from "../helpers/T.svelte"
@@ -279,6 +279,11 @@
             if (group && Object.entries($events).find(([id, event]) => id !== contextElem.id && event.group === group)) return
 
             disabled = true
+        },
+        video_loop: () => {
+            const path = $selected.data[0]?.path || $selected.data[0]?.id
+            const style = $media[path]
+            enabled = style?.loop ?? getMediaLayerType(path, style) !== "foreground"
         },
         favourite: () => {
             if ($selected.id?.includes("category_scripture")) {

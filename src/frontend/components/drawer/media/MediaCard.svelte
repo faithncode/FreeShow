@@ -126,7 +126,7 @@
         }
 
         let videoType = getMediaLayerType(path, mediaStyle)
-        let loop = contentProvider || videoType === "foreground" ? false : true
+        let loop = contentProvider ? false : ($media[path]?.loop ?? videoType !== "foreground")
         let muted = videoType === "background" ? true : false
 
         const ignoreLayer = videoType === "foreground"

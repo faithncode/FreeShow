@@ -757,6 +757,19 @@ const clickActions = {
 
         history({ id: "SLIDES", newData, location: { page: get(activePage) as HistoryPages, show: get(activeShow)!, layout: activeLayout } })
     },
+    video_loop: (obj: ObjData) => {
+        const paths: string[] = (obj.sel?.data || []).map((a: any) => a?.path || a?.id).filter(Boolean)
+        if (!paths.length) return
+        const current = get(media)[paths[0]]
+        const currentLoop = current?.loop ?? getMediaLayerType(paths[0], current) !== "foreground"
+        media.update((a) => {
+            paths.forEach((path) => {
+                if (!a[path]) a[path] = { filter: "" }
+                a[path].loop = !currentLoop
+            })
+            return a
+        })
+    },
     convert_video: (obj: ObjData) => {
         const paths: string[] = (obj.sel?.data || []).map((a: any) => a?.path).filter(Boolean)
         convertVideos(paths)
@@ -1685,7 +1698,7 @@ const clickActions = {
         if (ignoreLayer) clearSlide(true)
 
         const type = getMediaType(getExtension(path))
-        setOutput("background", { path, ...mediaStyle, type, loop: false, muted: false, ignoreLayer })
+        setOutput("background", { path, ...mediaStyle, type, loop: get(media)[path]?.loop ?? false, muted: false, ignoreLayer })
     },
     play_no_audio: (obj: ObjData) => {
         if (get(outLocked)) return

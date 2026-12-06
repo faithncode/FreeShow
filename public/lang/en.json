@@ -1026,6 +1026,7 @@
         "createNew": "Create new",
         "create_slideshow": "Create slideshow",
         "convert_video": "Convert video",
+        "video_loop": "Loop video",
         "selectAll": "Select all",
         "force_outputs": "Force outputs",
         "align_with_screen": "Align with screen",
