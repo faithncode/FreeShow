@@ -353,7 +353,9 @@
 
     $: customOrder = ($sorted.media?.type || "name") === "custom"
 
-    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types?.includes("Files")
+    // dragging a card from this list also contains "Files" (local images), so only drags from outside the app count
+    let internalDrag = false
+    const hasFiles = (e: DragEvent) => !internalDrag && !!e.dataTransfer?.types?.includes("Files")
 
     function dragOver(e: DragEvent) {
         if (!isLocalFolder) return
@@ -364,10 +366,12 @@
     }
 
     async function dropFiles(e: DragEvent) {
+        const outside = hasFiles(e)
+        internalDrag = false
         if (!isLocalFolder || !path) return
 
         // files from outside the app are copied into the opened folder
-        if (hasFiles(e)) {
+        if (outside) {
             e.preventDefault()
             const paths = [...(e.dataTransfer?.files || [])].map((file) => (file as any).path || window.api.showFilePath?.(file) || "").filter(Boolean)
             if (!paths.length) return
@@ -630,7 +634,7 @@
 
 <!-- MAIN -->
 
-<div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem} on:dragover={dragOver} on:drop={dropFiles}>
+<div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem} on:dragstart={() => (internalDrag = true)} on:dragend={() => (internalDrag = false)} on:dragover={dragOver} on:drop={dropFiles}>
     <div class="grid" class:list={$mediaOptions.mode === "list"} style="height: 100%;">
         {#if isProviderSection && activeProviderId}
             <ContentLibraryBrowser providerId={activeProviderId} columns={$mediaOptions.columns} {searchValue} />
