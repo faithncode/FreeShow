@@ -412,6 +412,9 @@ function sortItems(items: ContextMenuItem[], id: "shows" | "projects" | "media")
         { id: "created", label: "info.created", icon: "calendar", enabled: type === "created" },
         { id: "modified", label: "info.modified", icon: "calendar", enabled: type === "modified" }
     ]
+    if (id === "media") {
+        items.push({ id: "custom", label: "sort.custom", icon: "sort", enabled: type === "custom" })
+    }
     if (id === "shows") {
         items.push({ id: "used", label: "info.used", icon: "calendar", enabled: type === "used" })
     }

@@ -204,6 +204,7 @@ export interface MediaStyle {
     videoType?: string // default | "background" | "foreground"
     audioType?: AudioType // default | "music" | "effect"
     favourite?: boolean
+    order?: number // position in a folder sorted by custom order
     audio?: boolean
     loop?: boolean // audio
     volume?: number // audio

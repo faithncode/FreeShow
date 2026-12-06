@@ -231,7 +231,8 @@ export function importFromClipboard() {
             let activeCategory = get(drawerTabsData).shows?.activeSubTab
             if (activeCategory === "all" || activeCategory === "unlabeled") activeCategory = null
 
-            convertText({ text, noFormatting: true, category: activeCategory, autoAssignShortcuts: get(autoShortcuts) })
+            // same options as a new show, so the create show settings (auto groups, format text, max lines, shortcuts) apply
+            convertText({ text, category: activeCategory, autoAssignShortcuts: get(autoShortcuts) })
         })
         .catch((err) => {
             console.error("Failed to read clipboard contents: ", err)

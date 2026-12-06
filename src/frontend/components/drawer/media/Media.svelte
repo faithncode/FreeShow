@@ -334,6 +334,7 @@
         else if (sortType === "name_des") localFilteredFiles = localFilteredFiles.reverse()
         else if (sortType === "created") localFilteredFiles = localFilteredFiles.sort((a, b) => (a.isFolder || b.isFolder ? 1 : b.stats.birthtimeMs - a.stats.birthtimeMs))
         else if (sortType === "modified") localFilteredFiles = localFilteredFiles.sort((a, b) => (a.isFolder || b.isFolder ? 1 : b.stats.mtimeMs - a.stats.mtimeMs))
+        else if (sortType === "custom") localFilteredFiles = sortFilenames(localFilteredFiles).sort((a, b) => ($media[a.path]?.order ?? Infinity) - ($media[b.path]?.order ?? Infinity))
 
         // append folders
         if (activeView === "all") {
@@ -346,6 +347,70 @@
 
         // scroll to top
         scrollElem?.scrollTo(0, 0)
+    }
+
+    // DROP FILES / REORDER
+
+    $: customOrder = ($sorted.media?.type || "name") === "custom"
+
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types?.includes("Files")
+
+    function dragOver(e: DragEvent) {
+        if (!isLocalFolder) return
+        if (hasFiles(e) || (customOrder && $selected.id === "media")) {
+            e.preventDefault()
+            if (e.dataTransfer) e.dataTransfer.dropEffect = hasFiles(e) ? "copy" : "move"
+        }
+    }
+
+    async function dropFiles(e: DragEvent) {
+        if (!isLocalFolder || !path) return
+
+        // files from outside the app are copied into the opened folder
+        if (hasFiles(e)) {
+            e.preventDefault()
+            const paths = [...(e.dataTransfer?.files || [])].map((file) => (file as any).path || window.api.showFilePath?.(file) || "").filter(Boolean)
+            if (!paths.length) return
+
+            const copied = await requestMain(Main.MEDIA_COPY_TO_FOLDER, { paths, folder: path })
+            if (copied) requestFiles(path, 0, true)
+            return
+        }
+
+        if (!customOrder || $selected.id !== "media") return
+        e.preventDefault()
+
+        const target = (e.target as HTMLElement)?.closest?.(".selectElem") as HTMLElement | null
+        let targetPath = ""
+        try {
+            targetPath = JSON.parse(target?.getAttribute("data-item") || "{}").path || ""
+        } catch {}
+        if (!targetPath) return
+
+        const dragged: string[] = ($selected.data || []).map((a: any) => a?.path).filter(Boolean)
+        if (!dragged.length || dragged.includes(targetPath)) return
+
+        const rect = target!.getBoundingClientRect()
+        // after the card when dropped on its second half (grid: right side, list: bottom)
+        const after = $mediaOptions.mode === "grid" ? e.clientX > rect.left + rect.width / 2 : e.clientY > rect.top + rect.height / 2
+
+        const order = searchedFiles.filter((a) => !a.isFolder).map((a) => a.path)
+        if (!dragged.every((a) => order.includes(a))) return
+
+        const rest = order.filter((a) => !dragged.includes(a))
+        let index = rest.indexOf(targetPath)
+        if (index < 0) return
+        if (after) index++
+        rest.splice(index, 0, ...order.filter((a) => dragged.includes(a)))
+
+        media.update((a) => {
+            rest.forEach((filePath, i) => {
+                if (!a[filePath]) a[filePath] = {}
+                a[filePath].order = i
+            })
+            return a
+        })
+        filterFiles()
     }
 
     // search
@@ -565,7 +630,7 @@
 
 <!-- MAIN -->
 
-<div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem}>
+<div class="scroll" style="flex: 1;overflow-y: auto;" bind:this={scrollElem} on:dragover={dragOver} on:drop={dropFiles}>
     <div class="grid" class:list={$mediaOptions.mode === "list"} style="height: 100%;">
         {#if isProviderSection && activeProviderId}
             <ContentLibraryBrowser providerId={activeProviderId} columns={$mediaOptions.columns} {searchValue} />

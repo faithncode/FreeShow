@@ -1181,6 +1181,28 @@ export async function addToMediaFolder(mediaPaths: string[], outputFolder?: stri
     return changed
 }
 
+// copy dropped files into a linked media folder (never overwrites, adds a number to the name instead)
+export async function copyToMediaFolder(filePaths: string[], folder: string): Promise<number> {
+    if (!folder || !(await doesPathExistAsync(folder))) return 0
+
+    let copied = 0
+    for (const filePath of filePaths) {
+        if (!filePath || !(await doesPathExistAsync(filePath))) continue
+        // folders are not copied, and a file already in the folder stays where it is
+        if (path.resolve(path.dirname(filePath)) === path.resolve(folder)) continue
+
+        const extension = path.extname(filePath)
+        const baseName = path.basename(filePath, extension)
+
+        let newPath = path.join(folder, baseName + extension)
+        for (let i = 2; (await doesPathExistAsync(newPath)) && i < 1000; i++) newPath = path.join(folder, `${baseName} (${i})${extension}`)
+
+        if (await copyFileAsync(filePath, newPath)) copied++
+    }
+
+    return copied
+}
+
 function getFileParentFolderId(filePath: string) {
     const fileFolderPath = upath.dirname(filePath)
     const parentFolderName = upath.basename(fileFolderPath)
