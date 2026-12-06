@@ -114,7 +114,14 @@
 
     let lazyLoader = 0
     let lazyLoadFrame: number | null = null
-    $: if (ready && items?.length) lazyLoad(true)
+    // only starts over when items are added or removed, so reordering does not redraw every card
+    $: if (ready && items?.length) startLazyLoad(items.length)
+    let lastCount = -1
+    function startLazyLoad(count: number) {
+        if (count === lastCount) return
+        lastCount = count
+        lazyLoad(true)
+    }
     function lazyLoad(start = false) {
         if (start) {
             lazyLoader = 0
