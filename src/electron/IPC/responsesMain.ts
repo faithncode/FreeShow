@@ -42,7 +42,7 @@ import { getMachineId } from "../utils/helpers"
 import { LyricSearch } from "../utils/LyricSearch"
 import { closeMidiInPorts, getMidiInputs, getMidiOutputs, receiveMidi, sendMidi } from "../utils/midi"
 import { getHidDevices, hidAwaitInput, hidClose } from "../utils/hid"
-import { getPlayableVideo } from "../utils/videoCompat"
+import { convertVideoFile, getPlayableVideo } from "../utils/videoCompat"
 import { deleteShows, deleteShowsNotIndexed, getAllShows, getEmptyShows, refreshAllShows } from "../utils/shows"
 import { correctSpelling } from "../utils/spellcheck"
 import { executeSpotifyCommand, getSpotifyState } from "../utils/spotify"
@@ -131,6 +131,7 @@ export const mainResponses: MainResponses = {
     [Main.READ_EXIF]: (data) => readExifData(data),
     [Main.MEDIA_CODEC]: (data) => getMediaCodec(data),
     [Main.PLAYABLE_VIDEO]: (data) => getPlayableVideo(data),
+    [Main.CONVERT_VIDEO]: (data) => convertVideoFile(data),
     [Main.MEDIA_TRACKS]: (data) => getMediaTracks(data),
     [Main.DOWNLOAD_LESSONS_MEDIA]: (data) => downloadLessonsMedia(data),
     [Main.MEDIA_DOWNLOAD]: (data) => downloadMedia(data),

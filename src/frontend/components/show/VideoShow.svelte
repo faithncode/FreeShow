@@ -9,7 +9,7 @@
     import { translateText } from "../../utils/language"
     import Icon from "../helpers/Icon.svelte"
     import T from "../helpers/T.svelte"
-    import { addVideoMarker, enableSubtitle, encodeFilePath, ensurePlayableVideo, getExtension, getFileName, getMediaLayerType, removeExtension } from "../helpers/media"
+    import { addVideoMarker, enableSubtitle, encodeFilePath, getExtension, getFileName, getMediaLayerType, removeExtension } from "../helpers/media"
     import { getFirstActiveOutput, setOutput } from "../helpers/output"
     import { joinTime, secondsToTime } from "../helpers/time"
     import FloatingInputs from "../input/FloatingInputs.svelte"
@@ -40,7 +40,6 @@
     $: mediaData = $media[mediaPath] || {}
 
     // videos the player can't decode (like ProRes) are converted to a copy that plays
-    $: if (type !== "player" && mediaPath) ensurePlayableVideo(mediaPath)
 
     $: tracks = mediaData.tracks || []
     $: subtitle = mediaData.subtitle || ""

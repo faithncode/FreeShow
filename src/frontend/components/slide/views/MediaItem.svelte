@@ -5,7 +5,7 @@
     import { audioChannelsData, currentWindow, media, outputs, playableVideos, styles } from "../../../stores"
     import Image from "../../drawer/media/Image.svelte"
     import { getCropState } from "../../helpers/cropping"
-    import { encodeFilePath, ensurePlayableVideo, getExtension, getMedia, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { encodeFilePath, getExtension, getMedia, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
     import { defaultLayers } from "../../helpers/output"
     import { _show } from "../../helpers/shows"
     import { SoftLoopSync } from "../../media/video/softLoop"
@@ -93,9 +93,6 @@
 
         mediaPath = thumbnailPath
     }
-
-    // videos the player can't decode (like ProRes) are converted to a copy that plays
-    $: if (mediaPath && getMediaType(getExtension(mediaPath)) === "video") ensurePlayableVideo(mediaPath)
 
     $: cropState = getCropState(item?.cropping, cropPreviewMode, item?.style)
     $: showCropOverflowPreview = cropState.showCropOverflowPreview

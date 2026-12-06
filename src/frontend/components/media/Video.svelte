@@ -3,7 +3,7 @@
     import type { MediaStyle } from "../../../types/Main"
     import { currentWindow, media, playableVideos, playingVideoState, renderGroups } from "../../stores"
     import { findGroupRendererId, getMirrorVideo, MirrorCloneDrawer, MirrorRegistration, mirrorRegistryTick, mirrorVideoKey } from "./video/mirrorVideoRegistry"
-    import { enableSubtitle, encodeFilePath, ensurePlayableVideo } from "../helpers/media"
+    import { enableSubtitle, encodeFilePath, isVideoSupported } from "../helpers/media"
     import { SoftLoopSync } from "./video/softLoop"
     import { clampPlaybackRate, syncVideoToAudio, videoSync } from "./video/videoSync"
 
@@ -204,7 +204,7 @@
     let _videoSupportedTimeout: NodeJS.Timeout | null = null
     $: if (path) {
         if (_videoSupportedTimeout) clearTimeout(_videoSupportedTimeout)
-        _videoSupportedTimeout = setTimeout(() => ensurePlayableVideo(path), 200)
+        _videoSupportedTimeout = setTimeout(() => isVideoSupported(path), 200)
     }
 
     $: subtitle = $media[path]?.subtitle

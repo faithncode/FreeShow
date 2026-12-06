@@ -177,3 +177,23 @@ export async function getPlayableVideo(data: { path: string }): Promise<Playable
     inProgress.set(base, task)
     return task
 }
+
+// converts the video, and saves the result next to the original so it can be used like any other media file
+export async function convertVideoFile(data: { path: string }): Promise<PlayableVideo> {
+    const result = await getPlayableVideo(data)
+    if (!result.converted) return result
+
+    const source = toFilePath(data.path)
+    const extension = path.extname(result.path)
+    let target = path.join(path.dirname(source), `${path.basename(source, path.extname(source))} (converted)${extension}`)
+    for (let i = 2; fs.existsSync(target) && i < 1000; i++) target = target.replace(/( \(\d+\))?(\.\w+)$/, ` (${i})$2`)
+
+    try {
+        await fs.promises.copyFile(result.path, target)
+    } catch (err) {
+        console.error("Could not save the converted video:", err)
+        return { path: data.path, converted: false, error: "failed" }
+    }
+
+    return { path: target, converted: true }
+}

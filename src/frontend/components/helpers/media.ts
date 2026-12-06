@@ -8,7 +8,7 @@ import type { FileFolder, MediaStyle, Subtitle } from "../../../types/Main"
 import type { Cropping, Styles } from "../../../types/Settings"
 import type { ShowType } from "../../../types/Show"
 import { requestMain, sendMain } from "../../IPC/main"
-import { audioFolders, cachePath, loadedMediaThumbnails, media, mediaFolders, playableVideos, special, videoMarkers } from "../../stores"
+import { audioFolders, cachePath, loadedMediaThumbnails, media, mediaFolders, special, videoMarkers } from "../../stores"
 import { addToMediaFolder } from "../../utils/cloudSync"
 import { isMainWindow, newToast, wait, waitUntilValueIsDefined } from "../../utils/common"
 import { audioExtensions, imageExtensions, mediaExtensions, presentationExtensions, videoExtensions } from "../../values/extensions"
@@ -331,29 +331,20 @@ export async function getMediaInfo(path: string): Promise<{ codecs: string[]; mi
     return info
 }
 
-// Videos the player can't decode (like ProRes) are converted to a copy it can play, the converted path is set in playableVideos
-export async function ensurePlayableVideo(path: string) {
-    if (!isLocalFile(path) || get(playableVideos)[path] !== undefined) return
+// Converts videos the player can't decode (like ProRes) to a WebM/MP4 saved next to the original,
+export async function convertVideos(paths: string[]) {
+    for (const path of paths) {
+        if (!isLocalFile(path)) continue
 
-    // checked once
-    playableVideos.update((a) => ({ ...a, [path]: "" }))
+        // converting can take a few minutes
+        const result = await requestMain(Main.CONVERT_VIDEO, { path }, undefined, 2 * 60 * 60 * 1000)
+        if (result?.error === "no_ffmpeg") return void newToast("toast.convert_no_ffmpeg")
+        if (result?.error === "failed" || !result?.path) {
+            newToast("toast.unsupported_video")
+            continue
+        }
 
-    // converting can take a few minutes
-    const result = await requestMain(Main.PLAYABLE_VIDEO, { path }, undefined, 2 * 60 * 60 * 1000)
-    if (result?.converted) {
-        playableVideos.update((a) => ({ ...a, [path]: result.path }))
-        return
-    }
-
-    if (result?.error === "failed") return void newToast("toast.unsupported_video")
-
-    // FFmpeg is not installed, so only the codec can be checked
-    if (result?.error === "no_ffmpeg") {
-        playableVideos.update((a) => {
-            delete a[path]
-            return a
-        })
-        await isVideoSupported(path)
+        newToast(result.converted ? "toast.video_converted" : "toast.video_already_playable")
     }
 }
 

@@ -99,6 +99,7 @@ export enum Main {
     READ_EXIF = "READ_EXIF",
     MEDIA_CODEC = "MEDIA_CODEC",
     PLAYABLE_VIDEO = "PLAYABLE_VIDEO",
+    CONVERT_VIDEO = "CONVERT_VIDEO",
     MEDIA_TRACKS = "MEDIA_TRACKS",
     DOWNLOAD_LESSONS_MEDIA = "DOWNLOAD_LESSONS_MEDIA",
     MEDIA_DOWNLOAD = "MEDIA_DOWNLOAD",
@@ -233,6 +234,7 @@ export interface MainSendPayloads {
     [Main.READ_EXIF]: { id: string }
     [Main.MEDIA_CODEC]: { path: string }
     [Main.PLAYABLE_VIDEO]: { path: string }
+    [Main.CONVERT_VIDEO]: { path: string }
     [Main.MEDIA_TRACKS]: { path: string }
     [Main.DOWNLOAD_LESSONS_MEDIA]: LessonsData[]
     [Main.MEDIA_DOWNLOAD]: { url: string; contentFile?: any }
@@ -376,6 +378,7 @@ export interface MainReturnPayloads {
     [Main.READ_EXIF]: Promise<{ id: string; exif: ExifData | undefined }>
     [Main.MEDIA_CODEC]: Promise<MediaCodecInfo>
     [Main.PLAYABLE_VIDEO]: Promise<{ path: string; converted: boolean; error?: "no_ffmpeg" | "failed" }>
+    [Main.CONVERT_VIDEO]: Promise<{ path: string; converted: boolean; error?: "no_ffmpeg" | "failed" }>
     [Main.MEDIA_TRACKS]: Promise<{ path: string; tracks: Subtitle[] }>
     [Main.MEDIA_IS_DOWNLOADED]: Promise<{ path: string; buffer: Buffer | null; protectedUrl?: string | null; isDownloading?: boolean } | null>
     // [Main.MEDIA_BASE64]: { id: string; content: string }[]
