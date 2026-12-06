@@ -218,7 +218,10 @@ describe("stage stanza requests", () => {
     })
 
     it("syncs a queued request, a song change, but not a cleared screen", () => {
-        for (const [groupId, showId] of [["chorus", "song"], ["verse1", "other"]]) {
+        for (const [groupId, showId] of [
+            ["chorus", "song"],
+            ["verse1", "other"]
+        ]) {
             const { requests, shown, stanza, mainShows } = setup()
             requests.request(chorus)
             mainShows(stanza(groupId, showId))
@@ -240,5 +243,82 @@ describe("stage stanza requests", () => {
 
         requests.next()
         expect(shown().groupId).toBe("verse2")
+    })
+
+    it("shows a queued request on stage right away, without moving on to another stanza", () => {
+        const { requests, shown } = setup()
+
+        requests.request(chorus)
+        requests.showNow()
+        expect(shown().state).toBe("live")
+        expect(shown().groupId).toBe("chorus")
+
+        // already current: does nothing, unlike next
+        requests.showNow()
+        expect(shown().groupId).toBe("chorus")
+        expect(shown().state).toBe("live")
+    })
+
+    describe("with the main screen cleared", () => {
+        // song is open, but nothing is on the main screen
+        function cleared() {
+            const refs = song
+            let live: LiveStanza = null
+            const context: LiveStanza = { showId: "song", groupId: null, index: -1, refs }
+            const publish = vi.fn()
+            const timers = { callback: () => {} }
+            const schedule = (callback: () => void) => {
+                timers.callback = callback
+                return () => {}
+            }
+            const requests = createStageRequests({ getLive: () => live, getContext: () => context, publish, schedule })
+            requests.outputChanged()
+            return {
+                requests,
+                timers,
+                shown: () => publish.mock.calls[publish.mock.calls.length - 1][0],
+                mainShows: (groupId: string) => {
+                    live = { showId: "song", groupId, index: refs.findIndex((a) => a.id === groupId), refs }
+                    requests.outputChanged()
+                },
+                clear: () => {
+                    live = null
+                    requests.outputChanged()
+                }
+            }
+        }
+
+        it("works with a song that is open, before any slide was output", () => {
+            const { requests, shown } = cleared()
+
+            // next starts from the first stanza
+            requests.next()
+            expect(shown().groupId).toBe("verse1")
+            expect(shown().state).toBe("live")
+        })
+
+        it("keeps a queued stanza when the idle time runs out, until the main screen shows something", () => {
+            const { requests, timers, shown, mainShows } = cleared()
+
+            requests.request(chorus)
+            timers.callback()
+            expect(shown().state).toBe("queued")
+
+            // main screen is back: counts again, and syncs when idle
+            mainShows("verse1")
+            timers.callback()
+            expect(shown()).toBe(null)
+        })
+
+        it("keeps the furthest stanza reached when the main screen is cleared", () => {
+            const { requests, shown, mainShows, clear } = cleared()
+
+            mainShows("verse1")
+            mainShows("verse2")
+            clear()
+
+            requests.next()
+            expect(shown().groupId).toBe("verse3")
+        })
     })
 })

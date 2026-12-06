@@ -63,6 +63,8 @@ export let peekStanza: Writable<{
     flash?: number
     bySlide?: boolean
 } | null> = writable(null)
+// the song the stage works with: what is live, otherwise the last one shown or the one opened
+export let stageContext: Writable<{ id: string; layout?: string } | null> = writable(null)
 export let showStanzaMenu: Writable<boolean> = writable(false)
 
 /////

@@ -154,6 +154,8 @@ export const stagePeekStanza: Writable<{
     flash?: number
     bySlide?: boolean
 } | null> = writable(null)
+// the song the stage works with: what is live, otherwise the last one shown or the one opened
+export const stageContext: Writable<{ id: string; layout?: string } | null> = writable(null)
 export const singerAlert: Writable<{
     stanza: string
     key?: string
@@ -510,6 +512,7 @@ export const $ = {
     drawSettings,
     stageShows,
     stagePeekStanza,
+    stageContext,
     showStanzaMenu,
     scriptures,
     scripturesCache,

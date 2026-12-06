@@ -11,7 +11,7 @@ import { dbToGain } from "../../audio/dBUtils"
 import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, activeTimers, allOutputs, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, openScripture, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, showStanzaMenu, singerAlert, sortedShowsList, special, styles, timers, variables } from "../../stores"
 import { isOutputWindow, newToast, triggerFunction } from "../../utils/common"
 import { send } from "../../utils/request"
-import { stageRequests } from "../stage/stageRequests"
+import { getStageSong, stageRequests } from "../stage/stageRequests"
 import { getStanzaKeyLabel } from "./numpadKeys"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
 import { isOutputRecording, startOutputRecording, stopOutputRecording } from "../drawer/live/recorder"
@@ -154,6 +154,21 @@ export function findStanzaIndexByKey(key: string, currentShowId: string, showRef
     return -1
 }
 
+// "queue" (default): the stanza waits in the "next unseen" box until Next is pressed
+// "peek": the stanza is shown as current on stage right away and the stage syncs back after a few seconds
+let peekSyncTimer: ReturnType<typeof setTimeout> | null = null
+function applyRequestMode() {
+    if (peekSyncTimer) clearTimeout(peekSyncTimer)
+    peekSyncTimer = null
+
+    const settings = get(special)
+    if (settings.stageRequestMode !== "peek") return
+
+    const seconds = Number(settings.stagePeekDuration)
+    stageRequests.showNow()
+    peekSyncTimer = setTimeout(() => stageRequests.sync(), (seconds >= 1 && seconds <= 60 ? seconds : 7) * 1000)
+}
+
 export function peekStanzaAction(data: { key?: string; index?: number; layoutIndex?: number; groupId?: string; until?: number }) {
     const outputStores = isOutputWindow() ? get(allOutputs) : get(outputs)
     const activeIds = getActiveOutputs(outputStores, false, true, true)
@@ -164,7 +179,8 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
         getFirstActiveOutput() ||
         {}
     const outSlide = currentOutput?.out?.slide
-    const currentShowId = outSlide?.id || (get(activeShow) !== null ? (get(activeShow)!.type === undefined || get(activeShow)!.type === "show" ? get(activeShow)!.id : null) : null)
+    // the song on the main screen, otherwise the one that was just cleared or is open
+    const currentShowId = (outSlide?.id !== "temp" && outSlide?.id) || getStageSong() || null
     if (!currentShowId) return
 
     const showRef = getLayoutRef(currentShowId)
@@ -193,7 +209,10 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
         // Standard toast fallback
         newToast(`🎤 Singer Key: ${data.key ? getStanzaKeyLabel(data.key) : stanzaLabel}`)
 
-        if (groupId) stageRequests.request({ showId: currentShowId, groupId, layoutIndex: targetIndex, key: data.key })
+        if (groupId) {
+            stageRequests.request({ showId: currentShowId, groupId, layoutIndex: targetIndex, key: data.key })
+            applyRequestMode()
+        }
     } else if (data.key) {
         singerAlert.set({
             stanza: getStanzaKeyLabel(data.key),

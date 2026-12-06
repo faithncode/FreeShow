@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Item, LayoutRef, Line, OutSlide } from "../../../../types/Show"
     import type { StageItem } from "../../../../types/Stage"
-    import { showsCache, stagePeekStanza } from "../../../stores"
+    import { showsCache, stageContext, stagePeekStanza } from "../../../stores"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
     import { _show } from "../../helpers/shows"
@@ -11,7 +11,13 @@
     import Main from "../../system/Main.svelte"
     import { getStageTextLayoutOffset } from "../stage"
 
-    export let currentSlide: OutSlide
+    // what is on the main screen. Nothing is when it is cleared (or no slide was started yet)
+    export let currentSlide: OutSlide | null
+
+    // the song the stage works with: what is live, otherwise the last one shown or the one opened.
+    // "next unseen" and singer requests keep working when the main screen is cleared
+    $: contextSlide = $stageContext ? ({ id: $stageContext.id, layout: $stageContext.layout } as OutSlide) : null
+    $: ctxSlide = (currentSlide || contextSlide) as OutSlide
     export let slideOffset = 0
     export let chords = false
     export let style = false
@@ -25,31 +31,31 @@
         id: string
     }
 
-    $: showRef = currentSlide?.id ? (_show(currentSlide.id).layouts(currentSlide.layout ? [currentSlide.layout] : "active").ref()?.[0] || []) : []
+    $: showRef = ctxSlide?.id ? (_show(ctxSlide.id).layouts(ctxSlide.layout ? [ctxSlide.layout] : "active").ref()?.[0] || []) : []
 
-    $: slideIndex = currentSlide && currentSlide.index !== undefined && currentSlide.id !== "temp" ? currentSlide.index : null
+    $: slideIndex = ctxSlide && ctxSlide.index !== undefined && ctxSlide.id !== "temp" ? ctxSlide.index : null
     $: customOffset = getStageTextLayoutOffset(showRef, slideOffset, slideIndex)
 
     $: slideId = (customOffset !== null || slideIndex !== null) && showRef ? showRef[(customOffset ?? slideIndex)!]?.id || null : null
-    $: slide = currentSlide?.id === "temp" ? getTempSlides(slideOffset) : currentSlide && slideId ? $showsCache[currentSlide?.id]?.slides?.[slideId] : null
-    $: slideBackgroundColor = (slide as any)?.settings?.color || currentSlide?.settings?.color || "transparent"
+    $: slide = ctxSlide?.id === "temp" ? getTempSlides(slideOffset) : ctxSlide && slideId ? $showsCache[ctxSlide?.id]?.slides?.[slideId] : null
+    $: slideBackgroundColor = (slide as any)?.settings?.color || ctxSlide?.settings?.color || "transparent"
 
     function getTempSlides(slideOffset: number) {
         if (slideOffset < 0) {
-            let includeLength = (currentSlide.previousSlides || [])?.length
-            return { items: currentSlide.previousSlides?.[includeLength - (slideOffset + 1 + includeLength)] }
+            let includeLength = (ctxSlide.previousSlides || [])?.length
+            return { items: ctxSlide.previousSlides?.[includeLength - (slideOffset + 1 + includeLength)] }
         }
         if (slideOffset > 0) {
-            return { items: currentSlide.nextSlides?.[slideOffset - 1] }
+            return { items: ctxSlide.nextSlides?.[slideOffset - 1] }
         }
-        return { items: currentSlide.tempItems }
+        return { items: ctxSlide.tempItems }
     }
 
     $: targetIndex = customOffset !== null ? customOffset : slideIndex
 
     // ── Singer stanza request ────────────────────────────────────────────────
     // queued: shown in the "next unseen" box, live: shown as the current text
-    $: request = $stagePeekStanza && $stagePeekStanza.showId === currentSlide?.id ? $stagePeekStanza : null
+    $: request = $stagePeekStanza && $stagePeekStanza.showId === ctxSlide?.id ? $stagePeekStanza : null
     $: queuedGroupId = request?.state === "queued" ? request.groupId : null
     // "held" keeps the stage text while another stanza is queued
     $: stageIndex = request?.state === "live" ? request.layoutIndex : (request?.held ?? null)
@@ -81,7 +87,7 @@
         : slideId
 
     $: effectiveSlide = isPeeking && effectiveSlideId
-        ? clone($showsCache[currentSlide?.id]?.slides?.[effectiveSlideId] || slide)
+        ? clone($showsCache[ctxSlide?.id]?.slides?.[effectiveSlideId] || slide)
         : slide
 
     $: effectiveReversedItems = !itemNumber && stageItem?.invertItems ? clone(effectiveSlide?.items || []) : clone(effectiveSlide?.items || []).reverse()
@@ -202,7 +208,7 @@
         const allGroupLines: (Line & { _isActive?: boolean })[] = []
 
         refs.forEach((gRef) => {
-            const gSlide = $showsCache[currentSlide?.id]?.slides?.[gRef.id]
+            const gSlide = $showsCache[ctxSlide?.id]?.slides?.[gRef.id]
             if (!gSlide) return
             const isActive = activeIndex !== null && gRef.layoutIndex !== undefined ? gRef.layoutIndex === activeIndex : gRef.id === activeRefId
 
@@ -276,7 +282,7 @@
     let lastTrackShowId: string | null = null
 
     // assigned here, so "items" is updated after this
-    $: furthest = trackFurthest(currentSlide?.id, targetIndex, showRef)
+    $: furthest = trackFurthest(ctxSlide?.id, targetIndex, showRef)
 
     function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[]): number {
         if (!showId) return furthest
@@ -345,7 +351,7 @@
 
         for (const ref of nextGroupRefs) {
             if (linesLeft <= 0) break
-            const gSlide = $showsCache[currentSlide?.id]?.slides?.[ref.id]
+            const gSlide = $showsCache[ctxSlide?.id]?.slides?.[ref.id]
             if (!gSlide) continue
 
             const gItems = clone(gSlide.items || [])
@@ -391,7 +397,7 @@
         const nextRef = refList[nextIdx]
         if (!nextRef) return []
 
-        const nextSlide = $showsCache[currentSlide?.id]?.slides?.[nextRef.id]
+        const nextSlide = $showsCache[ctxSlide?.id]?.slides?.[nextRef.id]
         if (!nextSlide) return []
 
         const gItems = clone(nextSlide.items || [])
@@ -430,8 +436,8 @@
     const waitDuration = 200
     let timeout: NodeJS.Timeout | null = null
     let prevItemsKey = ""
-    $: tempContentKey = currentSlide?.id === "temp" ? JSON.stringify(slide?.items || []) : ""
-    $: itemsKey = `${slideId || currentSlide?.id || ""}_${slideOffset}_${itemNumber}_${stageItem?.invertItems ? 1 : 0}_${style ? 1 : 0}_${(slide?.items || []).length}_${stageItem?.showGroupLines ? 1 : 0}_${stageItem?.showGroupLines ? targetIndex : ""}_${stageItem?.highlightCurrentLine !== false ? 1 : 0}_${stageItem?.lineFilter || "both"}_${stageItem?.showNextUnseen ? 1 : 0}_${stageItem?.nextStanzaLines ?? 2}_${isPeeking ? effectiveTargetIndex : ""}_${queuedGroupId || ""}_${stageIndex ?? ""}_${request?.mark ?? furthest}_${tempContentKey}`
+    $: tempContentKey = ctxSlide?.id === "temp" ? JSON.stringify(slide?.items || []) : ""
+    $: itemsKey = `${slideId || ctxSlide?.id || ""}_${slideOffset}_${itemNumber}_${stageItem?.invertItems ? 1 : 0}_${style ? 1 : 0}_${(slide?.items || []).length}_${stageItem?.showGroupLines ? 1 : 0}_${stageItem?.showGroupLines ? targetIndex : ""}_${stageItem?.highlightCurrentLine !== false ? 1 : 0}_${stageItem?.lineFilter || "both"}_${stageItem?.showNextUnseen ? 1 : 0}_${stageItem?.nextStanzaLines ?? 2}_${isPeeking ? effectiveTargetIndex : ""}_${queuedGroupId || ""}_${stageIndex ?? ""}_${request?.mark ?? furthest}_${tempContentKey}`
     $: if (items && itemsKey !== prevItemsKey) {
         prevItemsKey = itemsKey
         preloadItems()
@@ -455,8 +461,8 @@
         else items1 = []
     }
 
-    $: clickRevealed = slideOffset === 0 && !!currentSlide?.itemClickReveal
-    $: revealed = slideOffset === 0 ? (currentSlide?.revealCount || 0) - 1 : -1
+    $: clickRevealed = slideOffset === 0 && !!ctxSlide?.itemClickReveal
+    $: revealed = slideOffset === 0 ? (ctxSlide?.revealCount || 0) - 1 : -1
 
     $: useOriginalTextColor = typeof stageItem?.style === "string" && stageItem.style.includes("color:;")
 </script>

@@ -3,7 +3,7 @@
     import type { LayoutRef, Line } from "../../../types/Show"
     import { getLayoutRef } from "../helpers/show"
     import { send } from "../util/socket"
-    import { output, showsCache, showStanzaMenu } from "../util/stores"
+    import { output, showsCache, showStanzaMenu, stageContext } from "../util/stores"
 
     // ── Constants ─────────────────────────────────────────────────────────────
     // Verse hotkeys: 1-12 -> Q, W, E, R, T, Y, U, I, O, P, [, ]
@@ -36,7 +36,9 @@
     let seenGroupIds = new Set<string>()
     let lastTrackShowId: string | null = null
 
-    $: currentSlide = $output?.out?.slide
+    // what is on the main screen, otherwise the song that was just cleared or is open
+    $: liveSlide = $output?.out?.slide
+    $: currentSlide = liveSlide || ($stageContext ? { id: $stageContext.id, layout: $stageContext.layout, index: undefined } : undefined)
     $: slideIndex = currentSlide && currentSlide.index !== undefined && currentSlide.id !== "temp" ? currentSlide.index : null
     $: showRef = currentSlide?.id && currentSlide.id !== "temp" ? getLayoutRef(currentSlide.id, currentSlide.layout, $showsCache) : []
 

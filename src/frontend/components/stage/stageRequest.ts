@@ -86,6 +86,8 @@ export function isRequestSynced(request: Pick<StageRequest, "showId" | "groupId"
 
 type Options = {
     getLive: () => LiveStanza
+    // the song to use while nothing is on the main screen (a song that is open, or was just cleared)
+    getContext?: () => LiveStanza
     publish: (request: StageRequest | null) => void
     // returns a function that cancels the timer
     schedule?: (callback: () => void, ms: number) => () => void
@@ -99,6 +101,8 @@ const startTimer = (callback: () => void, ms: number) => {
 export function createStageRequests(options: Options) {
     let current: StageRequest | null = null
     let cancelIdle: (() => void) | null = null
+    // the idle time ran out while the main screen was cleared, so it starts again once something is shown
+    let idlePaused = false
     let flashCount = 0
 
     // furthest stanza reached on the main screen
@@ -129,8 +133,15 @@ export function createStageRequests(options: Options) {
     // restarted by any singer input
     function touch() {
         cancelIdle?.()
+        idlePaused = false
         cancelIdle = (options.schedule || startTimer)(() => {
-            if (current) sync()
+            if (!current) return
+            // a cleared main screen (e.g. during music) keeps what the singer queued
+            if (!options.getLive()) {
+                idlePaused = true
+                return
+            }
+            sync()
         }, IDLE_SYNC_MS)
     }
 
@@ -138,7 +149,7 @@ export function createStageRequests(options: Options) {
     function promote() {
         if (!current || current.state === "live") return
 
-        const live = options.getLive()
+        const live = options.getLive() || options.getContext?.() || null
         const mark = live ? advanceMark(live.refs, current.mark ?? mainMark, current.groupId) : current.mark
 
         update({ ...current, state: "live", held: undefined, mark })
@@ -169,19 +180,25 @@ export function createStageRequests(options: Options) {
             if (isRequestSynced(data, live)) return sync()
             update({ ...data, state: "queued", held: stageIndex, mark: previous?.mark })
         },
+        // shows a queued stanza as current on stage straight away (used when requests are not queued)
+        showNow() {
+            if (current?.state === "queued") promote()
+        },
         // moves what is in the "next unseen" box to current on stage
         next() {
             touch()
             if (current?.state === "queued") return promote()
 
-            const live = options.getLive()
+            // with nothing on the main screen the song that is open is used
+            const onMain = options.getLive()
+            const live = onMain || options.getContext?.() || null
             if (!live) return
 
             const mark = current?.mark ?? mainMark
             const target = getNextStanza(live.refs, mark, getStageIndex() ?? live.index)
             if (!target) return
             // gone all the way round to what is on the main screen
-            if (isRequestSynced({ ...target, showId: live.showId }, live)) return sync()
+            if (onMain && isRequestSynced({ ...target, showId: live.showId }, live)) return sync()
 
             update({ ...target, showId: live.showId, state: "live", mark: advanceMark(live.refs, mark, target.groupId) })
         },
@@ -191,6 +208,8 @@ export function createStageRequests(options: Options) {
             trackMain(live)
 
             if (!current || !live) return
+            // the main screen is back: the idle time counts again
+            if (idlePaused) touch()
             if (isRequestSynced(current, live)) return sync()
 
             // the main screen reached the stanza that was held on stage

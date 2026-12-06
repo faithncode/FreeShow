@@ -3,7 +3,7 @@ import type { Show } from "../../../types/Show"
 import type { StageLayout } from "../../../types/Stage"
 import { lastAttemptedLayoutId, lastAttemptedPassword, openLayout, setError, translate } from "./helpers"
 import { send } from "./socket"
-import { _, _get, _set, _update, activeTimers, events, metronome, metronomeTimer, outputSlideCache, peekStanza, progressData, showStanzaMenu, stream, timeFormat, timers, variables } from "./stores"
+import { _, _get, _set, _update, activeTimers, events, metronome, metronomeTimer, outputSlideCache, peekStanza, progressData, stageContext, showStanzaMenu, stream, timeFormat, timers, variables } from "./stores"
 
 export type ReceiverKey = keyof typeof receiver
 export const receiver = {
@@ -13,7 +13,7 @@ export const receiver = {
 
         const urlParams = new URLSearchParams(window.location.search)
         const pwdQuery = urlParams.get("password") || ""
-        const isNumpad = urlParams.has("numpad") || urlParams.has("singer")
+        const isNumpad = urlParams.has("numpad") || urlParams.has("singer") || urlParams.has("stanza") || urlParams.has("stanzas")
 
         if (data.length === 1) {
             openLayout(data[0].id, pwdQuery)
@@ -92,6 +92,11 @@ export const receiver = {
     METRONOME_TIMER: (data: any) => metronomeTimer.set(data),
     REQUEST_PROGRESS: (data: any) => progressData.set(data),
     PEEK_STANZA: (data: any) => peekStanza.set(data),
+    STAGE_CONTEXT: (data: any) => {
+        stageContext.set(data)
+        // the song is needed even when nothing is live
+        if (data?.id && !_get("showsCache")?.[data.id]) send("SHOW_DATA", { id: data.id })
+    },
     MENU_TOGGLE: (data: any) => showStanzaMenu.update((v) => (typeof data?.open === "boolean" ? data.open : !v)),
     DATA: (data: any) => {
         if (data.timeFormat) timeFormat.set(data.timeFormat)

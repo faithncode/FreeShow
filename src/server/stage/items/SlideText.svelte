@@ -7,9 +7,15 @@
     import Zoomed from "../components/Zoomed.svelte"
     import { getLayoutRef } from "../helpers/show"
     import { getItemText } from "../helpers/textStyle"
-    import { showsCache, peekStanza } from "../util/stores"
+    import { showsCache, peekStanza, stageContext } from "../util/stores"
 
-    export let currentSlide: OutSlide
+    // what is on the main screen. Nothing is when it is cleared (or no slide was started yet)
+    export let currentSlide: OutSlide | null
+
+    // the song the stage works with: what is live, otherwise the last one shown or the one opened.
+    // "next unseen" and singer requests keep working when the main screen is cleared
+    $: contextSlide = $stageContext ? ({ id: $stageContext.id, layout: $stageContext.layout } as OutSlide) : null
+    $: ctxSlide = (currentSlide || contextSlide) as OutSlide
     export let slideOffset: number = 0
     export let stageItem: any
 
@@ -21,9 +27,9 @@
     export let style: boolean = false
     export let textStyle: string = ""
 
-    $: showRef = currentSlide ? getLayoutRef(currentSlide.id, currentSlide.layout, $showsCache) : []
+    $: showRef = ctxSlide ? getLayoutRef(ctxSlide.id, ctxSlide.layout, $showsCache) : []
 
-    $: slideIndex = currentSlide && currentSlide.index !== undefined && currentSlide.id !== "temp" ? currentSlide.index : null
+    $: slideIndex = ctxSlide && ctxSlide.index !== undefined && ctxSlide.id !== "temp" ? ctxSlide.index : null
     let customOffset: number | null = null
     $: if (slideOffset > 0 && slideIndex !== null && showRef) {
         let layoutOffset = slideIndex
@@ -44,24 +50,24 @@
     }
 
     $: slideId = (customOffset !== null || slideIndex !== null) && showRef ? showRef[(customOffset ?? slideIndex)!]?.id || null : null
-    $: slide = currentSlide?.id === "temp" ? getTempSlides(slideOffset) : currentSlide && slideId ? $showsCache[currentSlide?.id]?.slides?.[slideId] : null
+    $: slide = ctxSlide?.id === "temp" ? getTempSlides(slideOffset) : ctxSlide && slideId ? $showsCache[ctxSlide?.id]?.slides?.[slideId] : null
 
     function getTempSlides(slideOffset: number) {
         if (slideOffset < 0) {
-            let includeLength = (currentSlide.previousSlides || [])?.length
-            return { items: currentSlide.previousSlides?.[includeLength - (slideOffset + 1 + includeLength)] }
+            let includeLength = (ctxSlide.previousSlides || [])?.length
+            return { items: ctxSlide.previousSlides?.[includeLength - (slideOffset + 1 + includeLength)] }
         }
         if (slideOffset > 0) {
-            return { items: currentSlide.nextSlides?.[slideOffset - 1] }
+            return { items: ctxSlide.nextSlides?.[slideOffset - 1] }
         }
-        return { items: currentSlide.tempItems }
+        return { items: ctxSlide.tempItems }
     }
 
     $: targetIndex = customOffset !== null ? customOffset : slideIndex
 
     // ── Singer stanza request ────────────────────────────────────────────────
     // queued: shown in the "next unseen" box, live: shown as the current text
-    $: request = $peekStanza && $peekStanza.showId === currentSlide?.id ? $peekStanza : null
+    $: request = $peekStanza && $peekStanza.showId === ctxSlide?.id ? $peekStanza : null
     $: queuedGroupId = request?.state === "queued" ? request.groupId : null
     // "held" keeps the stage text while another stanza is queued
     $: stageIndex = request?.state === "live" ? request.layoutIndex : (request?.held ?? null)
@@ -93,7 +99,7 @@
         : slideId
 
     $: effectiveSlide = isPeeking && effectiveSlideId
-        ? clone($showsCache[currentSlide?.id]?.slides?.[effectiveSlideId] || slide)
+        ? clone($showsCache[ctxSlide?.id]?.slides?.[effectiveSlideId] || slide)
         : slide
 
     $: effectiveReversedItems = !itemNumber && stageItem?.invertItems ? clone(effectiveSlide?.items || []) : clone(effectiveSlide?.items || []).reverse()
@@ -214,7 +220,7 @@
         const allGroupLines: (Line & { _isActive?: boolean })[] = []
 
         refs.forEach((gRef) => {
-            const gSlide = $showsCache[currentSlide?.id]?.slides?.[gRef.id]
+            const gSlide = $showsCache[ctxSlide?.id]?.slides?.[gRef.id]
             if (!gSlide) return
             const isActive = activeIndex !== null && gRef.layoutIndex !== undefined ? gRef.layoutIndex === activeIndex : gRef.id === activeRefId
 
@@ -287,7 +293,7 @@
     let lastTrackShowId: string | null = null
 
     // assigned here, so "items" is updated after this
-    $: furthest = trackFurthest(currentSlide?.id, targetIndex, showRef)
+    $: furthest = trackFurthest(ctxSlide?.id, targetIndex, showRef)
 
     function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[]): number {
         if (!showId) return furthest
@@ -355,7 +361,7 @@
 
         for (const ref of nextGroupRefs) {
             if (linesLeft <= 0) break
-            const gSlide = $showsCache[currentSlide?.id]?.slides?.[ref.id]
+            const gSlide = $showsCache[ctxSlide?.id]?.slides?.[ref.id]
             if (!gSlide) continue
 
             const gItems = clone(gSlide.items || [])
@@ -401,7 +407,7 @@
         const nextRef = refList[nextIdx]
         if (!nextRef) return []
 
-        const nextSlide = $showsCache[currentSlide?.id]?.slides?.[nextRef.id]
+        const nextSlide = $showsCache[ctxSlide?.id]?.slides?.[nextRef.id]
         if (!nextSlide) return []
 
         const gItems = clone(nextSlide.items || [])
@@ -431,10 +437,10 @@
         return oneItem ? [oneItem] : []
     }
 
-    $: clickRevealed = slideOffset === 0 && !!currentSlide?.itemClickReveal
-    $: revealed = slideOffset === 0 ? (currentSlide?.revealCount || 0) - 1 : -1
+    $: clickRevealed = slideOffset === 0 && !!ctxSlide?.itemClickReveal
+    $: revealed = slideOffset === 0 ? (ctxSlide?.revealCount || 0) - 1 : -1
     $: slideResolution = (slide as any)?.settings?.resolution || { width: 1920, height: 1080 }
-    $: slideBackgroundColor = (slide as any)?.settings?.color || currentSlide?.settings?.color || "transparent"
+    $: slideBackgroundColor = (slide as any)?.settings?.color || ctxSlide?.settings?.color || "transparent"
 </script>
 
 {#if flashing && slideOffset === 0 && !stageItem?.showNextUnseen}
@@ -448,7 +454,7 @@
         Lines collected across slides within that group up to "Preview lines".
     -->
     {#each items as item}
-        <Textbox showId={currentSlide.id} {item} style={false} customStyle={textStyle} {chords} {stageItem} {autoSize} {fontSize} {autoStage} {clickRevealed} {revealed} />
+        <Textbox showId={ctxSlide?.id} {item} style={false} customStyle={textStyle} {chords} {stageItem} {autoSize} {fontSize} {autoStage} {clickRevealed} {revealed} />
     {/each}
 {:else if slide || (groupRefs.length && items.length)}
     {#if style}
@@ -456,14 +462,14 @@
             <Zoomed background={slideBackgroundColor} show={{ settings: { resolution: slideResolution } }} dynamicResolution={false} style={getStyleResolution(slideResolution, width, height, "fit")} center>
                 {#each items as item, i}
                     {#if !itemNumber || itemNumber - 1 === i}
-                        <Textbox showId={currentSlide.id} {item} originalStyle customStyle={textStyle} {chords} {stageItem} maxLines={Number(slideOffset !== 0 && stageItem.lineCount)} autoSize={item.textFit !== "none" && autoSize} fontSize={0} {autoStage} {clickRevealed} {revealed} />
+                        <Textbox showId={ctxSlide?.id} {item} originalStyle customStyle={textStyle} {chords} {stageItem} maxLines={Number(slideOffset !== 0 && stageItem.lineCount)} autoSize={item.textFit !== "none" && autoSize} fontSize={0} {autoStage} {clickRevealed} {revealed} />
                     {/if}
                 {/each}
             </Zoomed>
         </Main>
     {:else}
         {#each items as item}
-            <Textbox showId={currentSlide.id} {item} style={false} customStyle={textStyle} {chords} {stageItem} maxLines={Number(slideOffset !== 0 && stageItem.lineCount)} {autoSize} {fontSize} {autoStage} {clickRevealed} {revealed} />
+            <Textbox showId={ctxSlide?.id} {item} style={false} customStyle={textStyle} {chords} {stageItem} maxLines={Number(slideOffset !== 0 && stageItem.lineCount)} {autoSize} {fontSize} {autoStage} {clickRevealed} {revealed} />
         {/each}
     {/if}
 {/if}

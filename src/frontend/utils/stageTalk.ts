@@ -5,13 +5,14 @@ import { runAction } from "../components/actions/actions"
 import { jumpStanzaAction, peekStanzaAction } from "../components/actions/apiHelper"
 import { clone, keysToID } from "../components/helpers/array"
 import { getBase64Path } from "../components/helpers/media"
+import { OutputHelper } from "../components/helpers/OutputHelper"
 import { checkWindowCapture, getFirstOutput } from "../components/helpers/output"
 import { getCurrentProjectIndexes, getProjectItems } from "../components/helpers/projectProgress"
 import { getGroupName, getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { getCustomStageLabel } from "../components/stage/stage"
 import { stageRequests } from "../components/stage/stageRequests"
-import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, showStanzaMenu, stageShows, timeFormat, timers, variables } from "../stores"
+import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, showStanzaMenu, stageContext, stageShows, timeFormat, timers, variables } from "../stores"
 import { connections } from "./../stores"
 import { translateText } from "./language"
 import { send } from "./request"
@@ -79,6 +80,14 @@ async function getNextBackground(currentOutputSlide: OutSlide | null, returnPath
     return { path: base64path || targetPath, filePath: path, thumbnail, mediaStyle: mediaData || {} }
 }
 
+// a stage client may only control or read show data once it has opened a layout,
+// whenever any layout is password protected (calls from inside the app have no connection id)
+function isStageAuthorized(connectionId?: string) {
+    if (!connectionId) return true
+    const hasPassword = Object.values(get(stageShows) || {}).some((s: any) => s?.password)
+    return !hasPassword || !!get(connections).STAGE?.[connectionId]?.active
+}
+
 export const receiveSTAGE = {
     LAYOUTS: () => {
         return keysToID(get(stageShows))
@@ -102,6 +111,7 @@ export const receiveSTAGE = {
         // initial
         sendData(STAGE, { id: connectionId, channel: "OUT" })
         sendData(STAGE, { id: connectionId, channel: "SHOW_DATA" })
+        window.api.send(STAGE, { id: connectionId, channel: "STAGE_CONTEXT", data: get(stageContext) })
         window.api.send(STAGE, { id: connectionId, channel: "TIMERS", data: get(timers) })
         window.api.send(STAGE, { id: connectionId, channel: "EVENTS", data: get(events) })
         window.api.send(STAGE, { id: connectionId, channel: "VARIABLES", data: get(variables) })
@@ -142,6 +152,7 @@ export const receiveSTAGE = {
     },
 
     SHOW_DATA: (data: any, connectionId: string = "") => {
+        if (!isStageAuthorized(connectionId)) return
         let outSlideId = data?.id
         if (!outSlideId) {
             const stageId = (connectionId ? get(connections).STAGE?.[connectionId]?.active : "") || (connectionId ? "" : Object.values(get(connections).STAGE || {}).find((c: any) => c?.active)?.active)
@@ -172,7 +183,8 @@ export const receiveSTAGE = {
         return { id: outSlideId, show }
     },
 
-    REQUEST_PROGRESS: (data: any) => {
+    REQUEST_PROGRESS: (data: any, connectionId: string = "") => {
+        if (!isStageAuthorized(connectionId)) return
         let outputId = data.outputId
         if (!outputId) outputId = getFirstOutput()?.id
         if (!outputId) return
@@ -228,17 +240,21 @@ export const receiveSTAGE = {
     },
 
     RUN_ACTION: (a: { id: string }, connectionId: string) => {
-        const stageId = get(connections).STAGE?.[connectionId]?.active
-        const hasPassword = Object.values(get(stageShows) || {}).some((s: any) => s?.password)
-        if (hasPassword && !stageId) return
+        if (!isStageAuthorized(connectionId)) return
 
-        runAction(get(actions)[a.id], { source: "remote" })
+        const action = get(actions)[a.id]
+        if (action) {
+            runAction(action, { source: "remote" })
+            return
+        }
+
+        // built-in slide navigation used by the singer controllers (not a saved action)
+        if (a.id === "next_slide") OutputHelper.advanceOutputs("next", "remote")
+        else if (a.id === "previous_slide") OutputHelper.advanceOutputs("previous", "remote")
     },
 
     STAGE_JUMP: (data: { index?: number; key?: string; groupId?: string }, connectionId: string) => {
-        const stageId = get(connections).STAGE?.[connectionId]?.active
-        const hasPassword = Object.values(get(stageShows) || {}).some((s: any) => s?.password)
-        if (hasPassword && !stageId) return
+        if (!isStageAuthorized(connectionId)) return
 
         if (data?.index !== undefined && data.index !== null) {
             jumpStanzaAction({ index: data.index, key: data.key })
@@ -247,23 +263,25 @@ export const receiveSTAGE = {
         }
     },
 
-    PEEK_STANZA: (data: any) => {
+    PEEK_STANZA: (data: any, connectionId: string = "") => {
+        if (!isStageAuthorized(connectionId)) return
         peekStanzaAction(data)
     },
 
-    STAGE_NEXT: (_data: any, connectionId: string) => {
-        const stageId = get(connections).STAGE?.[connectionId]?.active
-        const hasPassword = Object.values(get(stageShows) || {}).some((s: any) => s?.password)
-        if (hasPassword && !stageId) return
+    STAGE_NEXT: (_data: any, connectionId: string = "") => {
+        if (!isStageAuthorized(connectionId)) return
 
         stageRequests.next()
     },
 
-    STAGE_SYNC: () => {
+    STAGE_SYNC: (_data: any, connectionId: string = "") => {
+        if (!isStageAuthorized(connectionId)) return
+
         stageRequests.sync()
     },
 
-    MENU_TOGGLE: (data: any) => {
+    MENU_TOGGLE: (data: any, connectionId: string = "") => {
+        if (!isStageAuthorized(connectionId)) return
         const nextState = typeof data?.open === "boolean" ? data.open : !get(showStanzaMenu)
         showStanzaMenu.set(nextState)
         send(STAGE, ["MENU_TOGGLE"], { open: nextState })

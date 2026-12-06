@@ -7,6 +7,7 @@
     import StanzaNumpad from "./components/StanzaNumpad.svelte"
     import StageGuidePanel from "./components/StageGuidePanel.svelte"
     import NumpadController from "./components/NumpadController.svelte"
+    import StanzaController from "./components/StanzaController.svelte"
     import TtsSettings from "./components/TtsSettings.svelte"
     import { openLayout, translate } from "./util/helpers"
     import { initSocket } from "./util/socket"
@@ -18,7 +19,8 @@
     const freeshowLogo = new URL("../../../public/import-logos/freeshow.webp", import.meta.url).href
 
     const urlParams = new URLSearchParams(window.location.search)
-    const isNumpadMode = urlParams.has("numpad") || urlParams.has("singer")
+    const isStanzaMode = urlParams.has("stanza") || urlParams.has("stanzas")
+    const isNumpadMode = isStanzaMode || urlParams.has("numpad") || urlParams.has("singer")
 
     let inputPassword: string = ""
 
@@ -161,6 +163,8 @@
                 </form>
             </div>
         </div>
+    {:else if isStanzaMode}
+        <StanzaController />
     {:else}
         <NumpadController />
     {/if}

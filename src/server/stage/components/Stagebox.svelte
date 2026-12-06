@@ -14,7 +14,7 @@
     import SlideProgress from "../items/SlideProgress.svelte"
     import SlideText from "../items/SlideText.svelte"
     import { _getDynamicValue } from "../util/itemHelpers"
-    import { activeTimers, background, media, output, outputSlideCache, progressData, stream, timers, variables } from "../util/stores"
+    import { activeTimers, background, media, output, outputSlideCache, progressData, stageContext, stream, timers, variables } from "../util/stores"
     import MediaOutput from "./MediaOutput.svelte"
     import PreviewCanvas from "./PreviewCanvas.svelte"
     import Textbox from "./Textbox.svelte"
@@ -205,7 +205,7 @@
                     <MediaOutput path={slideBackground.path} mediaStyle={slideBackground.mediaStyle} />
                 {/if}
 
-                {#if currentSlide}
+                {#if currentSlide || $stageContext}
                     {#key item || currentSlide}
                         <!-- autoStage={show.settings.autoStretch !== false} -->
                         <SlideText {currentSlide} {slideOffset} stageItem={item} chords={typeof item.chords === "boolean" ? item.chords : item.chords?.enabled} autoSize={isAutoSized} fontSize={isAutoSized ? 0 : fontSize} autoStage {textStyle} style={item.type ? item.keepStyle : false} />

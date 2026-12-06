@@ -499,6 +499,7 @@ const initalOutputData = {
     PLAYER_VIDEOS: "playerVideos",
     STAGE: "stageShows",
     STAGE_PEEK_STANZA: "stagePeekStanza",
+    STAGE_CONTEXT: "stageContext",
     STAGE_SHOW_MENU: "showStanzaMenu",
 
     // for dynamic values
