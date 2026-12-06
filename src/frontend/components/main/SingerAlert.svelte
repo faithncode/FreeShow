@@ -2,7 +2,6 @@
     import { onDestroy } from "svelte"
     import { fly, scale } from "svelte/transition"
     import { singerAlert } from "../../stores"
-    import { getStanzaKeyLabel } from "../actions/numpadKeys"
 
     let alert: { stanza: string; key?: string; timestamp: number; until: number } | null = null
     let remainingSec = 7
@@ -52,7 +51,8 @@
         if (timer) clearTimeout(timer)
     })
 
-    $: displayKey = alert?.key ? getStanzaKeyLabel(alert.key) : (alert?.stanza || "").toUpperCase()
+    // the key pressed to show the stanza on the main screen
+    $: displayKey = (alert?.key || alert?.stanza || "").toUpperCase()
 </script>
 
 {#if alert}

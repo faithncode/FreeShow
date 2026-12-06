@@ -12,7 +12,6 @@ import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, act
 import { isOutputWindow, newToast, triggerFunction } from "../../utils/common"
 import { send } from "../../utils/request"
 import { getStageSong, stageRequests } from "../stage/stageRequests"
-import { getStanzaKeyLabel } from "./numpadKeys"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
 import { isOutputRecording, startOutputRecording, stopOutputRecording } from "../drawer/live/recorder"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
@@ -154,6 +153,44 @@ export function findStanzaIndexByKey(key: string, currentShowId: string, showRef
     return -1
 }
 
+// the key the operator presses to show a stanza on the main screen: the slide shortcut, otherwise the key its group name gives
+// (A chorus, S intro, B bridge, Q W E R T Y U I O P [ verses), the same as findStanzaIndexByKey uses
+function getStanzaShortcutKey(showId: string, showRef: ReturnType<typeof getLayoutRef>, targetIndex: number): string {
+    const show = get(showsCache)[showId] || _show(showId).get()
+    const target = showRef[targetIndex]
+    if (!show?.slides || !target) return ""
+
+    const targetGroup = target.type === "child" ? target.parent?.id : target.id
+    const explicit = (target.data?.actions?.slide_shortcut?.key || show.slides[target.id]?.actions?.slide_shortcut?.key || "").trim()
+    if (explicit) return explicit.toLowerCase()
+
+    let verseCount = 0
+    const seenParents = new Set<string>()
+    for (const ref of showRef) {
+        const gId = ref.type === "child" ? ref.parent?.id : ref.id
+        if (!gId || seenParents.has(gId)) continue
+        seenParents.add(gId)
+
+        const rawName = (show.slides[gId]?.group || "").toLowerCase().trim()
+        let derivedKey = ""
+        if (rawName.startsWith("chorus") || rawName === "c" || rawName.includes("pallavi")) derivedKey = "a"
+        else if (rawName.startsWith("intro") || rawName === "i") derivedKey = "s"
+        else if (rawName.startsWith("bridge") || rawName === "b" || rawName.includes("anupallavi")) derivedKey = "b"
+        else {
+            const match = rawName.match(/(?:verse|stanza|saranam|charanam)\s*(\d+)/i)
+            if (match) derivedKey = VERSE_KEYS[parseInt(match[1]) - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
+            else {
+                verseCount++
+                derivedKey = VERSE_KEYS[verseCount - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
+            }
+        }
+
+        if (gId === targetGroup) return derivedKey
+    }
+
+    return ""
+}
+
 // "queue" (default): the stanza waits in the "next unseen" box until Next is pressed
 // "peek": the stanza is shown as current on stage right away and the stage syncs back after a few seconds
 let peekSyncTimer: ReturnType<typeof setTimeout> | null = null
@@ -195,19 +232,21 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
         const groupId = data.groupId || (ref ? (ref.type === "child" ? ref.parent?.id : ref.id) : undefined)
         const show = get(showsCache)[currentShowId] || _show(currentShowId).get()
         const rawGroupName = groupId && show?.slides?.[groupId]?.group
-        const stanzaLabel = rawGroupName ? rawGroupName.trim() : (data.key ? `Key ${getStanzaKeyLabel(data.key)}` : `Slide ${targetIndex + 1}`)
+        // the same key is shown for the numpad and the phone: the one pressed to show it on the main screen
+        const shortcutKey = getStanzaShortcutKey(currentShowId, showRef, targetIndex) || data.key || ""
+        const stanzaLabel = rawGroupName ? rawGroupName.trim() : shortcutKey ? `Key ${shortcutKey.toUpperCase()}` : `Slide ${targetIndex + 1}`
         const untilTime = data.until || (Date.now() + 7000)
 
         // Eye-catching top-right alert for the lyrics operator
         singerAlert.set({
             stanza: stanzaLabel,
-            key: data.key,
+            key: shortcutKey || undefined,
             timestamp: Date.now(),
             until: untilTime
         })
 
         // Standard toast fallback
-        newToast(`🎤 Singer Key: ${data.key ? getStanzaKeyLabel(data.key) : stanzaLabel}`)
+        newToast(`🎤 Singer Key: ${shortcutKey ? shortcutKey.toUpperCase() : stanzaLabel}`)
 
         if (groupId) {
             stageRequests.request({ showId: currentShowId, groupId, layoutIndex: targetIndex, key: data.key })
@@ -215,12 +254,12 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
         }
     } else if (data.key) {
         singerAlert.set({
-            stanza: getStanzaKeyLabel(data.key),
+            stanza: data.key.toUpperCase(),
             key: data.key,
             timestamp: Date.now(),
             until: Date.now() + 7000
         })
-        newToast(`🎤 Singer requested: ${getStanzaKeyLabel(data.key)}`)
+        newToast(`🎤 Singer requested: ${data.key.toUpperCase()}`)
     }
 }
 
