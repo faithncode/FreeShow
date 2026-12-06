@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { tick } from "svelte"
     import { uid } from "uid"
     import type { ContentProviderId } from "../../../../electron/contentProviders/base/types"
     import { Main } from "../../../../types/IPC/Main"
@@ -308,7 +309,7 @@
     $: if (searchValue !== undefined) filterSearch()
 
     let filteredFiles: FileFolder[] = []
-    function filterFiles() {
+    function filterFiles(keepScroll = false) {
         if (active === "online" || active === "inputs" || isProviderSection) return
 
         let localFilteredFiles: FileFolder[] = clone(filesList)
@@ -346,7 +347,7 @@
         else filterSearch()
 
         // scroll to top
-        scrollElem?.scrollTo(0, 0)
+        if (!keepScroll) scrollElem?.scrollTo(0, 0)
     }
 
     // DROP FILES / REORDER
@@ -414,7 +415,11 @@
             })
             return a
         })
-        filterFiles()
+        const scrollTop = scrollElem?.scrollTop || 0
+        filterFiles(true)
+        // the list is drawn again, so the place in it is kept
+        await tick()
+        scrollElem?.scrollTo(0, scrollTop)
     }
 
     // search
