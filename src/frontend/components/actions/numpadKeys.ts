@@ -81,6 +81,59 @@ export function findNumpadDevice(savedPath: string, paths: string[]): string {
     return matches.length === 1 ? matches[0] : savedPath
 }
 
+// macOS and Linux give the keys of a standard USB keyboard report: [modifiers, reserved, up to 6 keys held (usage ids)]
+// they are turned into the same [virtual key, scan code, flags] a key press has on Windows, so the layout above is used for both
+// Keyed by usage id, as "<scan code>" and whether it is an extended key
+const USAGE_TO_SCAN: { [usage: number]: [number, boolean] } = {
+    0x2a: [14, false], // Backspace
+    0x53: [69, false], // NumLock
+    0x54: [53, true], // /
+    0x55: [55, false], // *
+    0x56: [74, false], // -
+    0x57: [78, false], // +
+    0x58: [28, true], // Enter
+    0x59: [79, false], // 1
+    0x5a: [80, false], // 2
+    0x5b: [81, false], // 3
+    0x5c: [75, false], // 4
+    0x5d: [76, false], // 5
+    0x5e: [77, false], // 6
+    0x5f: [71, false], // 7
+    0x60: [72, false], // 8
+    0x61: [73, false], // 9
+    0x62: [82, false], // 0
+    0x63: [83, false] // .
+}
+
+// the keys held in a keyboard report (some devices put a report id in front)
+export function getReportKeys(report: number[]): number[] {
+    const keys = report.length === 9 ? report.slice(1) : report
+    if (keys.length < 8) return []
+    // 0 is empty, 1-3 mean too many keys are held
+    return keys.slice(2, 8).filter((a) => a > 3)
+}
+
+// a key press is sent once for each key, when it is first held
+export function createReportParser() {
+    const held: { [path: string]: Set<number> } = {}
+
+    return {
+        parse(path: string, report: number[]): number[][] {
+            const keys = new Set(getReportKeys(report))
+            const before = held[path] || new Set<number>()
+            held[path] = keys
+
+            return [...keys]
+                .filter((a) => !before.has(a) && USAGE_TO_SCAN[a])
+                .map((usage) => {
+                    const [scanCode, extended] = USAGE_TO_SCAN[usage]
+                    return [0, scanCode, extended ? E0 : 0]
+                })
+        },
+        reset: (path: string) => void delete held[path]
+    }
+}
+
 // how long a Backspace press waits for the numpad to claim it
 export const BACKSPACE_WAIT_MS = 150
 // the numpad signal can also arrive just before the key event

@@ -224,9 +224,12 @@ export async function hidAwaitInput(data: { path: string }) {
     devices[deviceId] = group
     console.info("HID LISTENING:", deviceId)
 
+    // keyboards send an empty report when the keys are released, which is needed to tell a held key from a new press
+    const isKeyboard = cachedDevice?.usagePage === 1 && cachedDevice?.usage === 6
+
     device.on("data", (data: Buffer | number[]) => {
         if (group.closed) return
-        if (Array.from(data).every((value) => !value)) return
+        if (!isKeyboard && Array.from(data).every((value) => !value)) return
         emitHidData(deviceId, data)
     })
 

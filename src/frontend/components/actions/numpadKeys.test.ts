@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { createNumpadGuard, findNumpadDevice, getNumpadFunction, getStanzaKeyLabel, isNumpadBackspace, isNumpadDigit } from "./numpadKeys"
+import { createNumpadGuard, createReportParser, findNumpadDevice, getReportKeys, getNumpadFunction, getStanzaKeyLabel, isNumpadBackspace, isNumpadDigit } from "./numpadKeys"
 
 // mocked Raw Input data: [virtual key, scan code, flags]
 const press = (scanCode: number, flags = 0) => [0, scanCode, flags]
@@ -141,5 +141,63 @@ describe("numpad keyboard guard", () => {
         guard.keydown(released)
 
         for (const e of [typing, released]) expect(e.preventDefault).not.toHaveBeenCalled()
+    })
+})
+
+describe("numpad keyboard reports (macOS)", () => {
+    // [modifiers, reserved, 6 keys]
+    const report = (...keys: number[]) => [0, 0, ...keys, ...Array(6 - keys.length).fill(0)]
+
+    it("reads the held keys, also with a report id in front", () => {
+        expect(getReportKeys(report(0x59, 0x5a))).toEqual([0x59, 0x5a])
+        expect(getReportKeys([1, ...report(0x62)])).toEqual([0x62])
+        // too many keys held
+        expect(getReportKeys(report(1, 1, 1, 1, 1, 1))).toEqual([])
+    })
+
+    it("turns keypad keys into the same key presses as on Windows", () => {
+        const parser = createReportParser()
+
+        // keypad 7 is verse 4
+        const press = parser.parse("numpad", report(0x5f))
+        expect(press).toEqual([[0, 71, 0]])
+        expect(getNumpadFunction(press[0])).toEqual({ type: "peek", key: "r" })
+        expect(isNumpadDigit(press[0])).toBe(true)
+    })
+
+    it("sends extended keys with the extended flag", () => {
+        const parser = createReportParser()
+
+        // keypad Enter is the chorus, keypad / is verse 2
+        expect(getNumpadFunction(parser.parse("numpad", report(0x58))[0])).toEqual({ type: "peek", key: "a" })
+        parser.parse("numpad", report())
+        expect(getNumpadFunction(parser.parse("numpad", report(0x54))[0])).toEqual({ type: "peek", key: "w" })
+    })
+
+    it("sends a key once while it is held, and again after it is released", () => {
+        const parser = createReportParser()
+
+        expect(parser.parse("numpad", report(0x5c))).toHaveLength(1)
+        expect(parser.parse("numpad", report(0x5c))).toHaveLength(0)
+        // a second key is held with the first one
+        expect(parser.parse("numpad", report(0x5c, 0x5d))).toHaveLength(1)
+        expect(parser.parse("numpad", report())).toHaveLength(0)
+        expect(parser.parse("numpad", report(0x5c))).toHaveLength(1)
+    })
+
+    it("recognises Backspace, and ignores other keys", () => {
+        const parser = createReportParser()
+
+        expect(isNumpadBackspace(parser.parse("numpad", report(0x2a))[0])).toBe(true)
+        parser.parse("numpad", report())
+        // the letter A is not a numpad key
+        expect(parser.parse("numpad", report(0x04))).toEqual([])
+    })
+
+    it("keeps each device apart", () => {
+        const parser = createReportParser()
+
+        expect(parser.parse("a", report(0x59))).toHaveLength(1)
+        expect(parser.parse("b", report(0x59))).toHaveLength(1)
     })
 })

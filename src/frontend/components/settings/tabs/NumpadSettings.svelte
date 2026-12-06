@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
-    import { requestMain } from "../../../IPC/main"
+    import { requestMain, sendMain } from "../../../IPC/main"
     import { special } from "../../../stores"
     import { detectNumpad, stopNumpadDetection } from "../../actions/hid"
     import { reconnectNumpad } from "../../actions/numpad"
@@ -16,9 +16,9 @@
     let detecting = false
 
     function requestDevices(callback?: () => void) {
-        // only keyboard devices can be used as a numpad
+        // only keyboard devices can be used as a numpad (the built in keyboard and trackpad of a Mac are left out)
         requestMain(Main.GET_HID_DEVICES, undefined, (data) => {
-            devices = (data || []).filter((a) => a.rawInput)
+            devices = (data || []).filter((a) => a.rawInput || (a.usagePage === 1 && a.usage === 6 && !/internal|trackpad/i.test(a.product || "")))
             loaded = true
             reconnectNumpad(devices)
             callback?.()
@@ -81,6 +81,11 @@
     <MaterialButton icon="keyboard" on:click={toggleDetection}>
         <T id={detecting ? "hid.numpad_detecting" : "hid.numpad_detect"} />
     </MaterialButton>
+
+    {#if devices.some((d) => d.permission === "input_monitoring")}
+        <p class="note">macOS requires the Input Monitoring permission to read a numpad. Allow FreeShow in the System Settings, then restart FreeShow and click Detect numpad.</p>
+        <MaterialButton variant="outlined" on:click={() => sendMain(Main.URL, "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")}>Open System Settings</MaterialButton>
+    {/if}
 
     {#if missing && !detecting}
         <p class="note"><T id="hid.numpad_missing" /></p>

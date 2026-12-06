@@ -286,8 +286,8 @@
     <MaterialToggleSwitch label="" checked={$special.remoteController} on:change={(e) => toggleRemoteController(e.detail)} />
 </InputRow>
 
-<!-- reading a separate numpad requires Windows Raw Input -->
-{#if $os.platform === "win32"}
+<!-- Windows reads a separate numpad with Raw Input, macOS reads it as a keyboard device (needs the Input Monitoring permission) -->
+{#if $os.platform === "win32" || $os.platform === "darwin"}
     <NumpadSettings />
 {/if}
 
