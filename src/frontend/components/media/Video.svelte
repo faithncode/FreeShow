@@ -1,9 +1,9 @@
 <script lang="ts">
     import { createEventDispatcher, onDestroy, onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
-    import { currentWindow, media, playingVideoState, renderGroups } from "../../stores"
+    import { currentWindow, media, playableVideos, playingVideoState, renderGroups } from "../../stores"
     import { findGroupRendererId, getMirrorVideo, MirrorCloneDrawer, MirrorRegistration, mirrorRegistryTick, mirrorVideoKey } from "./video/mirrorVideoRegistry"
-    import { enableSubtitle, encodeFilePath, isVideoSupported } from "../helpers/media"
+    import { enableSubtitle, encodeFilePath, ensurePlayableVideo } from "../helpers/media"
     import { SoftLoopSync } from "./video/softLoop"
     import { clampPlaybackRate, syncVideoToAudio, videoSync } from "./video/videoSync"
 
@@ -204,7 +204,7 @@
     let _videoSupportedTimeout: NodeJS.Timeout | null = null
     $: if (path) {
         if (_videoSupportedTimeout) clearTimeout(_videoSupportedTimeout)
-        _videoSupportedTimeout = setTimeout(() => isVideoSupported(path), 200)
+        _videoSupportedTimeout = setTimeout(() => ensurePlayableVideo(path), 200)
     }
 
     $: subtitle = $media[path]?.subtitle
@@ -258,15 +258,15 @@
         <canvas class="media" style="width: 100%;height: 100%;filter: {mediaStyle.filter || ''};transform: scale({mediaStyle.flipped ? '-1' : '1'}, {mediaStyle.flippedY ? '-1' : '1'});" bind:this={cloneCanvas} />
     {:else}
         {#if mediaStyle.fit === "blur" && !perfectFit}
-            <video class="media" style={mediaStyleBlurString} src={encodeFilePath(path)} bind:this={blurVideo} muted loop={videoData.loop} />
+            <video class="media" style={mediaStyleBlurString} src={encodeFilePath($playableVideos[path] || path)} bind:this={blurVideo} muted loop={videoData.loop} />
         {/if}
-        <video class="media" style={mediaStyleString} bind:this={video} on:loadedmetadata={loaded} on:playing={playing} on:error bind:currentTime={videoTime} muted src={encodeFilePath(path)} loop={videoData.loop}>
+        <video class="media" style={mediaStyleString} bind:this={video} on:loadedmetadata={loaded} on:playing={playing} on:error bind:currentTime={videoTime} muted src={encodeFilePath($playableVideos[path] || path)} loop={videoData.loop}>
             {#each tracks as track}
                 <track label={track.name} srclang={track.lang} kind="subtitles" src="data:text/vtt;charset=utf-8,{encodeURI(track.vtt)}" />
             {/each}
         </video>
         {#if softLoopValue > 0 && videoData.loop}
-            <video class="media" style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath(path)} muted loop={videoData.loop} />
+            <video class="media" style="{mediaStyleString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" bind:this={softLoopVideo} src={encodeFilePath($playableVideos[path] || path)} muted loop={videoData.loop} />
         {/if}
     {/if}
 </div>

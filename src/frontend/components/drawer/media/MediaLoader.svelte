@@ -3,7 +3,7 @@
     import type { MediaStyle } from "../../../../types/Main"
     import type { Resolution } from "../../../../types/Settings"
     import type { MediaType, ShowType } from "../../../../types/Show"
-    import { outputs, styles } from "../../../stores"
+    import { outputs, playableVideos, styles } from "../../../stores"
     import { videoExtensions } from "../../../values/extensions"
     import { cropImageToBase64, encodeFilePath, getExtension, isLocalFile } from "../../helpers/media"
     import { getResolution } from "../../helpers/output"
@@ -179,11 +179,11 @@
             {/if}
             {#if type === "video" && useOriginal && !ghost}
                 {#if mediaStyle.fit === "blur"}
-                    <video bind:this={videoBlurElem} style={mediaStyleBlurString} src={encodeFilePath(path)} muted>
+                    <video bind:this={videoBlurElem} style={mediaStyleBlurString} src={encodeFilePath($playableVideos[path] || path)} muted>
                         <track kind="captions" />
                     </video>
                 {/if}
-                <video style={mediaStyleString} bind:this={videoElem} on:error={reload} src={encodeFilePath(path)} on:canplaythrough={getCurrentDuration} muted>
+                <video style={mediaStyleString} bind:this={videoElem} on:error={reload} src={encodeFilePath($playableVideos[path] || path)} on:canplaythrough={getCurrentDuration} muted>
                     <track kind="captions" />
                 </video>
             {/if}

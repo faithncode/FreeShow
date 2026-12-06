@@ -2,10 +2,10 @@
     import { onDestroy } from "svelte"
     import type { Unsubscriber } from "svelte/store"
     import type { Item } from "../../../../types/Show"
-    import { audioChannelsData, currentWindow, media, outputs, styles } from "../../../stores"
+    import { audioChannelsData, currentWindow, media, outputs, playableVideos, styles } from "../../../stores"
     import Image from "../../drawer/media/Image.svelte"
     import { getCropState } from "../../helpers/cropping"
-    import { encodeFilePath, getExtension, getMedia, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
+    import { encodeFilePath, ensurePlayableVideo, getExtension, getMedia, getMediaType, getThumbnailPath, mediaSize } from "../../helpers/media"
     import { defaultLayers } from "../../helpers/output"
     import { _show } from "../../helpers/shows"
     import { SoftLoopSync } from "../../media/video/softLoop"
@@ -93,6 +93,9 @@
 
         mediaPath = thumbnailPath
     }
+
+    // videos the player can't decode (like ProRes) are converted to a copy that plays
+    $: if (mediaPath && getMediaType(getExtension(mediaPath)) === "video") ensurePlayableVideo(mediaPath)
 
     $: cropState = getCropState(item?.cropping, cropPreviewMode, item?.style)
     $: showCropOverflowPreview = cropState.showCropOverflowPreview
@@ -188,16 +191,16 @@
     <div class="mediaContainer" style={mediaContainerStyle}>
         {#if ($currentWindow || preview) && getMediaType(getExtension(mediaPath)) === "video"}
             {#if item.fit === "blur"}
-                <video bind:this={videoBlurElem} src={encodeFilePath(mediaPath)} style="{mediaStyleBlurString}{mediaStyleCombinedString}" muted autoplay loop={shouldLoop} />
+                <video bind:this={videoBlurElem} src={encodeFilePath($playableVideos[mediaPath] || mediaPath)} style="{mediaStyleBlurString}{mediaStyleCombinedString}" muted autoplay loop={shouldLoop} />
             {/if}
             {@const itemVol = item.volume ?? $media[mediaPath]?.volume ?? 1}
             {@const mainVol = ($audioChannelsData.main?.volume ?? 1) * itemVol}
-            <video bind:this={videoElem} src={encodeFilePath(mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString}" muted volume={mainVol} autoplay loop={shouldLoop}>
+            <video bind:this={videoElem} src={encodeFilePath($playableVideos[mediaPath] || mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString}" muted volume={mainVol} autoplay loop={shouldLoop}>
                 <track kind="captions" />
             </video>
 
             {#if softLoopValue > 0 && shouldLoop}
-                <video bind:this={softLoopVideo} src={encodeFilePath(mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" muted loop={shouldLoop} />
+                <video bind:this={softLoopVideo} src={encodeFilePath($playableVideos[mediaPath] || mediaPath)} style="{mediaStyleString}{mediaStyleCombinedString} position: absolute;top: 0;left: 0;transition: 0.2s opacity;opacity: {effectiveSoftLoopOpacity};pointer-events: none;" muted loop={shouldLoop} />
             {/if}
         {:else}
             <!-- WIP image flashes when loading new image (when changing slides with the same image) -->
