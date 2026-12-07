@@ -189,6 +189,7 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     favourite: { label: "media.favourite", icon: "star", iconColor: "#fff1ad" },
     effects_library_add: { label: "media.effects_library_add", icon: "effect", iconColor: "#fff1ad" },
     createSlideshow: { label: "context.create_slideshow", icon: "slide" },
+    show_on: { label: "context.show_on", icon: "screen", items: ["LOAD_show_on_output"] },
     video_loop: { label: "context.video_loop", icon: "loop" },
     convert_video: { label: "context.convert_video", icon: "video" },
     system_open: { label: "main.system_open", icon: "launch" },
@@ -324,7 +325,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     audio_effect_button: ["GROUP_rename_only", "remove", "SEPARATOR", "system_open"],
     audio_button_playlist: ["GROUP_open", "remove", "SEPARATOR", "system_open"],
     // "addToFirstSlide"
-    screen_card: ["recording"],
+    screen_card: ["show_on", "SEPARATOR", "recording"],
     camera_card: ["GROUP_edit", "startup_activate", "SEPARATOR", "recording"],
     // actions
     actions: ["manage_action_tags", "action_tag_filter", "SEPARATOR", "action_history"],

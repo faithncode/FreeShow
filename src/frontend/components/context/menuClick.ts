@@ -117,7 +117,7 @@ import { bindSlidesToOutput, checkName, formatToFileName, getLayoutRef, openShow
 import { changeSingleOutputStyle, sendMidi } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { getMenuTagId, openTagManager, toggleSelectionTags, toggleTagFilter } from "../helpers/tags"
-import { clearSlide } from "../output/clear"
+import { clearBackground, clearSlide } from "../output/clear"
 import { defaultThemes } from "../settings/tabs/defaultThemes"
 import { activeProject } from "./../../stores"
 import type { ContextMenuItem } from "./contextMenus"
@@ -756,6 +756,15 @@ const clickActions = {
         const newData = { index: layoutLength, data: slides, layout: { backgrounds: data } }
 
         history({ id: "SLIDES", newData, location: { page: get(activePage) as HistoryPages, show: get(activeShow)!, layout: activeLayout } })
+    },
+    show_on_output: (obj: ObjData) => {
+        const screen = obj.sel?.data?.[0]
+        const outputId = obj.menu?.id
+        if (!screen?.id || !outputId || !get(outputs)[outputId]) return
+
+        // only this output changes, whatever outputs are active
+        if (get(outputs)[outputId].out?.background?.id === screen.id) clearBackground(outputId)
+        else setOutput("background", { name: screen.name, id: screen.id, type: "screen" }, false, outputId)
     },
     video_loop: (obj: ObjData) => {
         const paths: string[] = (obj.sel?.data || []).map((a: any) => a?.path || a?.id).filter(Boolean)

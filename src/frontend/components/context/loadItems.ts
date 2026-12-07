@@ -11,7 +11,7 @@ import { getSlideText } from "../edit/scripts/textStyle"
 import { chordTypes, keys } from "../edit/values/chords"
 import { clone, keysToID, sortByName } from "../helpers/array"
 import { removeExtension } from "../helpers/media"
-import { isOutputBound } from "../helpers/output"
+import { getAllNormalOutputs, isOutputBound } from "../helpers/output"
 import { getLayoutRef } from "../helpers/show"
 import { _show } from "../helpers/shows"
 import { createTagItems, getSelectedTagIds } from "../helpers/tags"
@@ -89,6 +89,11 @@ const loadActions = {
         sortedTags = sortedTags.filter((a) => typeof a === "string" || a.id !== get(drawerTabsData).functions?.activeSubmenu)
         setContextData("timer_tags", sortedTags.length)
         return sortedTags
+    },
+
+    show_on_output: () => {
+        const screenId = get(selected).data?.[0]?.id
+        return getAllNormalOutputs().map((output) => ({ id: output.id, label: output.name || "Output", translate: false, icon: "screen", enabled: !!screenId && output.out?.background?.id === screenId }))
     },
 
     sort_shows: (items: ContextMenuItem[]) => sortItems(items, "shows"),
