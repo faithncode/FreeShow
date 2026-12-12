@@ -2,13 +2,11 @@
     import { onMount } from "svelte"
     import { Main } from "../../../../types/IPC/Main"
     import { sendMain } from "../../../IPC/main"
-    import { alertUpdates, special, version } from "../../../stores"
+    import { special, version } from "../../../stores"
     import { getUpdateData } from "../../../utils/checkForUpdates"
     import Loader from "../Loader.svelte"
     import T from "../../helpers/T.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
-    import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
-    import InputRow from "../../input/InputRow.svelte"
     import { registerPopupSubmit } from "../../../utils/popup"
 
     registerPopupSubmit(downloadLatest)
@@ -18,15 +16,6 @@
     let latestVersion = ""
     let changelog = ""
     let hasUpdate = false
-
-    function updateSpecial(value: any, key: string) {
-        special.update((a) => {
-            if (!value) delete a[key]
-            else a[key] = value
-
-            return a
-        })
-    }
 
     async function checkUpdates() {
         loading = true
@@ -60,20 +49,10 @@
 
     onMount(checkUpdates)
 
-    $: isBeta = $version.includes("-beta")
     $: versionsMatch = !!latestVersion && $version === latestVersion
 </script>
 
-<div class="settings">
-    <InputRow arrow={$alertUpdates}>
-        <MaterialToggleSwitch style="flex: 1;" label="settings.alert_updates" checked={$alertUpdates} defaultValue={true} on:change={(e) => alertUpdates.set(e.detail)} />
-        <div slot="menu">
-            <MaterialToggleSwitch label="settings.alert_updates_beta" disabled={isBeta} checked={isBeta ? $alertUpdates : $special.betaVersionAlert} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "betaVersionAlert")} />
-        </div>
-    </InputRow>
-
-    <MaterialToggleSwitch label="settings.auto_updates" checked={$special.autoUpdates} on:change={(e) => updateSpecial(e.detail, "autoUpdates")} />
-</div>
+<p class="note"><T id="about.own_version" /></p>
 
 {#if !loading && !versionsMatch && latestVersion}
     <div class="versions">
@@ -111,10 +90,12 @@
 {/if}
 
 <style>
-    .settings {
-        display: flex;
-        flex-direction: column;
+    .note {
+        max-width: 500px;
         margin-bottom: 10px;
+        font-size: 0.9em;
+        opacity: 0.8;
+        white-space: normal;
     }
 
     .versions {

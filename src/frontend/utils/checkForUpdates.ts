@@ -1,5 +1,4 @@
-import { get } from "svelte/store"
-import { activePopup, alertUpdates, isDev, popupData, special } from "./../stores"
+// only looked up when opened by the user (About / Settings): this version has its own changes, and an official one would replace them
 
 interface UpdateData {
     latestVersion: string
@@ -24,21 +23,4 @@ export async function getUpdateData(currentVersion: string, includeBeta: boolean
         changelog,
         hasUpdate: !!latestVersion && currentVersion !== latestVersion
     }
-}
-
-export function checkForUpdates(currentVersion: string) {
-    if (get(isDev) || get(alertUpdates) === false) return
-    const includeBeta = currentVersion.includes("-beta") || get(special).betaVersionAlert
-
-    getUpdateData(currentVersion, includeBeta)
-        .then(({ latestVersion, changelog, hasUpdate }) => {
-            if (get(activePopup) !== null) return
-            if (!hasUpdate) return
-
-            popupData.set({ changelog, latestVersion })
-            activePopup.set("new_update")
-        })
-        .catch((error) => {
-            console.warn(error)
-        })
 }

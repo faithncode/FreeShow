@@ -21,7 +21,10 @@
     import Tip from "../../main/Tip.svelte"
     import { stopPcoPlanChangeWatcher } from "../../../utils/pcoPlanSync"
     import { os } from "../../../stores"
+    import LinkSettings from "./LinkSettings.svelte"
     import NumpadSettings from "./NumpadSettings.svelte"
+    import StanzaPressSettings from "./StanzaPressSettings.svelte"
+    import StanzaTextSettings from "./StanzaTextSettings.svelte"
 
     let ip = "localhost"
 
@@ -285,6 +288,12 @@
 
     <MaterialToggleSwitch label="" checked={$special.remoteController} on:change={(e) => toggleRemoteController(e.detail)} />
 </InputRow>
+
+<LinkSettings />
+
+<StanzaTextSettings />
+
+<StanzaPressSettings />
 
 <!-- Windows reads a separate numpad with Raw Input, macOS reads it as a keyboard device (needs the Input Monitoring permission) -->
 {#if $os.platform === "win32" || $os.platform === "darwin"}

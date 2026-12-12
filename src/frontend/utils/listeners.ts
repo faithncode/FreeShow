@@ -500,6 +500,7 @@ const initalOutputData = {
     STAGE: "stageShows",
     STAGE_PEEK_STANZA: "stagePeekStanza",
     STAGE_CONTEXT: "stageContext",
+    STAGE_MESSAGE: "stageMessage",
     STAGE_SHOW_MENU: "showStanzaMenu",
 
     // for dynamic values

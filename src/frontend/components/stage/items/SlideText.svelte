@@ -4,12 +4,12 @@
     import { showsCache, stageContext, stagePeekStanza } from "../../../stores"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
-    import { _show } from "../../helpers/shows"
     import Textbox from "../../slide/Textbox.svelte"
     import Zoomed from "../../slide/Zoomed.svelte"
     import { getStyleResolution } from "../../slide/getStyleResolution"
     import Main from "../../system/Main.svelte"
     import { getStageTextLayoutOffset } from "../stage"
+    import { getSongRefs } from "../stanzaRefs"
 
     // what is on the main screen. Nothing is when it is cleared (or no slide was started yet)
     export let currentSlide: OutSlide | null
@@ -31,7 +31,7 @@
         id: string
     }
 
-    $: showRef = ctxSlide?.id ? (_show(ctxSlide.id).layouts(ctxSlide.layout ? [ctxSlide.layout] : "active").ref()?.[0] || []) : []
+    $: showRef = ctxSlide?.id ? getSongRefs(ctxSlide.id, ctxSlide.layout) : []
 
     $: slideIndex = ctxSlide && ctxSlide.index !== undefined && ctxSlide.id !== "temp" ? ctxSlide.index : null
     $: customOffset = getStageTextLayoutOffset(showRef, slideOffset, slideIndex)
@@ -437,7 +437,9 @@
     let timeout: NodeJS.Timeout | null = null
     let prevItemsKey = ""
     $: tempContentKey = ctxSlide?.id === "temp" ? JSON.stringify(slide?.items || []) : ""
-    $: itemsKey = `${slideId || ctxSlide?.id || ""}_${slideOffset}_${itemNumber}_${stageItem?.invertItems ? 1 : 0}_${style ? 1 : 0}_${(slide?.items || []).length}_${stageItem?.showGroupLines ? 1 : 0}_${stageItem?.showGroupLines ? targetIndex : ""}_${stageItem?.highlightCurrentLine !== false ? 1 : 0}_${stageItem?.lineFilter || "both"}_${stageItem?.showNextUnseen ? 1 : 0}_${stageItem?.nextStanzaLines ?? 2}_${isPeeking ? effectiveTargetIndex : ""}_${queuedGroupId || ""}_${stageIndex ?? ""}_${request?.mark ?? furthest}_${tempContentKey}`
+    // a whole stanza stays the same until another stanza is shown
+    $: wholeStanza = !!groupRefs.length && stageItem?.highlightCurrentLine === false && !isSingleGroupShow(showRef)
+    $: itemsKey = `${(wholeStanza ? groupRefs[0].id : slideId) || ctxSlide?.id || ""}_${slideOffset}_${itemNumber}_${stageItem?.invertItems ? 1 : 0}_${style ? 1 : 0}_${wholeStanza ? "" : (slide?.items || []).length}_${stageItem?.showGroupLines ? 1 : 0}_${stageItem?.showGroupLines ? (wholeStanza ? groupRefs[0].layoutIndex : targetIndex) : ""}_${stageItem?.highlightCurrentLine !== false ? 1 : 0}_${stageItem?.lineFilter || "both"}_${stageItem?.showNextUnseen ? 1 : 0}_${stageItem?.nextStanzaLines ?? 2}_${isPeeking ? effectiveTargetIndex : ""}_${queuedGroupId || ""}_${stageIndex ?? ""}_${request?.mark ?? furthest}_${tempContentKey}`
     $: if (items && itemsKey !== prevItemsKey) {
         prevItemsKey = itemsKey
         preloadItems()

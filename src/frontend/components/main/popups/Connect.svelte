@@ -12,6 +12,7 @@
     import MaterialButton from "../../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
     import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
+    import StanzaPressSettings from "../../settings/tabs/StanzaPressSettings.svelte"
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import { startRemoteController, stopRemoteController } from "../../../utils/remoteController"
@@ -76,11 +77,6 @@
     let options = false
 
     // Stage: how a stanza picked by a singer is shown
-    const requestModeOptions = [
-        { value: "queue", label: "Queue in next unseen" },
-        { value: "peek", label: "Show on stage for a few seconds" }
-    ]
-
     const RESERVED_PORTS = { nowPlaying: [5502], WebSocket: [5505], REST: [5506], companion: [5505, 5506], remote: [5510], stage: [5511], controller: [5512], output_stream: [5513] }
     $: isReserved = !RESERVED_PORTS[id]?.includes(port) && Object.values(RESERVED_PORTS).flat().includes(port)
 
@@ -206,13 +202,7 @@
             <hr />
 
             <p style="margin-bottom: 8px;"><b>Singer stanza requests</b></p>
-            <MaterialDropdown label="When a singer picks a stanza" options={requestModeOptions} value={$special.stageRequestMode || "queue"} on:change={(e) => updateSpecial("stageRequestMode", e.detail)} />
-            {#if $special.stageRequestMode === "peek"}
-                <MaterialNumberInput label="Show on stage for (seconds)" value={$special.stagePeekDuration ?? 7} defaultValue={7} min={1} max={60} on:change={(e) => updateSpecial("stagePeekDuration", e.detail)} />
-                <p class="request-note">The stanza shows on the stage display right away, then the stage syncs back to the main screen.</p>
-            {:else}
-                <p class="request-note">The stanza waits in the "next unseen" box. Pressing Next shows it on stage, Sync goes back to the main screen.</p>
-            {/if}
+            <StanzaPressSettings only="phone" />
         {/if}
 
         {#if id === "remote" && $serverData?.remote?.password}
@@ -247,12 +237,6 @@
         border-radius: 4px;
     }
 
-    .request-note {
-        padding-top: 8px;
-        font-size: 0.85em;
-        opacity: 0.7;
-        line-height: 1.4;
-    }
 
     .reserved.isReserved :global(input) {
         color: #ff3232;

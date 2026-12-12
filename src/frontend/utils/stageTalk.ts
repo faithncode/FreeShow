@@ -2,7 +2,7 @@ import { get } from "svelte/store"
 import { OUTPUT, STAGE } from "../../types/Channels"
 import type { OutSlide } from "../../types/Show"
 import { runAction } from "../components/actions/actions"
-import { jumpStanzaAction, peekStanzaAction } from "../components/actions/apiHelper"
+import { jumpStanzaAction, peekStanzaAction, toggleStageMenuAction } from "../components/actions/apiHelper"
 import { clone, keysToID } from "../components/helpers/array"
 import { getBase64Path } from "../components/helpers/media"
 import { OutputHelper } from "../components/helpers/OutputHelper"
@@ -11,8 +11,8 @@ import { getCurrentProjectIndexes, getProjectItems } from "../components/helpers
 import { getGroupName, getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
 import { getCustomStageLabel } from "../components/stage/stage"
-import { stageRequests } from "../components/stage/stageRequests"
-import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, showStanzaMenu, stageContext, stageShows, timeFormat, timers, variables } from "../stores"
+import { stageNext, stageSync } from "../components/stage/stageRequests"
+import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageContext, stageMessage, stageShows, timeFormat, timers, variables } from "../stores"
 import { connections } from "./../stores"
 import { translateText } from "./language"
 import { send } from "./request"
@@ -112,6 +112,7 @@ export const receiveSTAGE = {
         sendData(STAGE, { id: connectionId, channel: "OUT" })
         sendData(STAGE, { id: connectionId, channel: "SHOW_DATA" })
         window.api.send(STAGE, { id: connectionId, channel: "STAGE_CONTEXT", data: get(stageContext) })
+        window.api.send(STAGE, { id: connectionId, channel: "STAGE_MESSAGE", data: get(stageMessage) })
         window.api.send(STAGE, { id: connectionId, channel: "TIMERS", data: get(timers) })
         window.api.send(STAGE, { id: connectionId, channel: "EVENTS", data: get(events) })
         window.api.send(STAGE, { id: connectionId, channel: "VARIABLES", data: get(variables) })
@@ -271,21 +272,18 @@ export const receiveSTAGE = {
     STAGE_NEXT: (_data: any, connectionId: string = "") => {
         if (!isStageAuthorized(connectionId)) return
 
-        stageRequests.next()
+        stageNext()
     },
 
     STAGE_SYNC: (_data: any, connectionId: string = "") => {
         if (!isStageAuthorized(connectionId)) return
 
-        stageRequests.sync()
+        stageSync()
     },
 
     MENU_TOGGLE: (data: any, connectionId: string = "") => {
         if (!isStageAuthorized(connectionId)) return
-        const nextState = typeof data?.open === "boolean" ? data.open : !get(showStanzaMenu)
-        showStanzaMenu.set(nextState)
-        send(STAGE, ["MENU_TOGGLE"], { open: nextState })
-        send(OUTPUT, ["STAGE_SHOW_MENU"], nextState)
+        toggleStageMenuAction(data?.open)
     }
 
     // case "SHOW":

@@ -1,0 +1,201 @@
+// Stanza logic used by both FreeShow and its stage web pages (pure logic, no app imports, so it can be tested)
+// A stanza is a group (like "Verse 1") with all of its slides
+
+export type StanzaLanguage = "original" | "tamil" | "tanglish"
+export const STANZA_LANGUAGES: { id: StanzaLanguage; label: string }[] = [
+    { id: "original", label: "Both" },
+    { id: "tamil", label: "தமிழ்" },
+    { id: "tanglish", label: "Tanglish" }
+]
+
+type Ref = { id: string; type?: string; index?: number; layoutIndex?: number; parent?: { id: string; index?: number; layoutIndex?: number }; data?: any }
+
+export const containsTamil = (text: string) => /[஀-௿]/.test(text)
+
+/**
+ * Bilingual songs are stored as pairs: Tamil line followed by its transliteration.
+ * 'tamil' / 'tanglish' keep one side of each pair; anything that isn't clean pairs is returned as-is.
+ */
+export function filterLines(lines: string[], language: StanzaLanguage): string[] {
+    if (language === "original" || lines.length < 2 || lines.length % 2 !== 0) return lines
+
+    const filtered: string[] = []
+    for (let i = 0; i < lines.length; i += 2) {
+        const first = lines[i].trim()
+        const second = (lines[i + 1] || "").trim()
+        if (!first || !second || !containsTamil(first) || containsTamil(second)) return lines
+        filtered.push(language === "tamil" ? first : second)
+    }
+    return filtered
+}
+
+export const getStanzaId = (ref: Ref | undefined) => (ref?.type === "child" ? ref.parent?.id : ref?.id)
+
+/**
+ * Some songs have every slide of a stanza as its own group: "Verse 1", "Verse 1", "Verse 2", "Verse 2".
+ * Those in a row are made into one stanza here. Only names with a number, as several called "Verse" can be different ones.
+ */
+export function joinStanzas<T extends Ref>(refs: T[], slides: { [key: string]: any } | undefined): T[] {
+    let current: { parent: NonNullable<Ref["parent"]>; name: string; key: string; ids: string[] } | null = null
+
+    return refs.map((ref) => {
+        if (ref.type === "child") {
+            if (!current || ref.parent?.id === current.parent.id) return ref
+            return { ...ref, parent: current.parent }
+        }
+
+        const name = (slides?.[ref.id]?.group || "").trim().toLowerCase()
+        const key = (ref.data?.actions?.slide_shortcut?.key || "").toLowerCase()
+        // the same slide again is the stanza repeated, and another shortcut is another stanza
+        if (current && /\d$/.test(name) && name === current.name && !current.ids.includes(ref.id) && (!key || key === current.key)) {
+            current.ids.push(ref.id)
+            return { ...ref, type: "child", parent: current.parent }
+        }
+
+        current = { parent: { id: ref.id, index: ref.index, layoutIndex: ref.layoutIndex }, name, key, ids: [ref.id] }
+        return ref
+    })
+}
+
+// the slides of a stanza, only once if it's used several times in the song
+export function getStanzaRefs<T extends Ref>(refs: T[], stanzaId: string): T[] {
+    const getStart = (ref: Ref) => (ref.type === "child" ? ref.parent?.layoutIndex : ref.layoutIndex)
+    const all = refs.filter((ref) => getStanzaId(ref) === stanzaId)
+    return all.filter((ref) => getStart(ref) === getStart(all[0]))
+}
+
+// STAGE MONITOR
+
+// set for a stage layout, so its boxes can stay as they are
+export type StageTextSettings = { wholeStanza?: boolean; stanzaLanguage?: "both" | "tamil" | "tanglish" | "" }
+
+/**
+ * Whole stanzas on a stage layout: the current text has the full stanza and only changes with the next one,
+ * and the next slide text becomes the next unseen stanza.
+ */
+export function applyStageText<T extends { [key: string]: any }>(item: T, settings: StageTextSettings | undefined): T {
+    if (item?.type !== "slide_text" || (!settings?.wholeStanza && !settings?.stanzaLanguage)) return item
+
+    const newItem: any = { ...item }
+    if (settings.stanzaLanguage) newItem.lineFilter = settings.stanzaLanguage
+
+    const offset = Number(item.slideOffset || 0)
+    if (settings.wholeStanza && !item.showNextUnseen) {
+        if (offset === 0) {
+            newItem.showGroupLines = true
+            newItem.highlightCurrentLine = false
+        } else if (offset > 0) {
+            newItem.showNextUnseen = true
+            newItem.slideOffset = 0
+            newItem.nextStanzaLines = Number(item.lineCount) || 2
+        }
+    }
+    return newItem
+}
+
+// LABELS AND KEYS
+
+// A = chorus, S = intro, B = bridge, and these for verse 1-12 (the numpad presses the same ones)
+export const VERSE_KEYS = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"]
+const TYPE_KEYS = { chorus: "a", intro: "s", bridge: "b" } as const
+const TYPE_LABELS = { chorus: "Chorus", intro: "Intro", bridge: "Bridge" } as const
+
+export type StanzaType = "verse" | "chorus" | "intro" | "bridge" | "other"
+export type StanzaInfo = {
+    id: string
+    // first slide
+    index: number
+    type: StanzaType
+    label: string
+    // short one: "2", "C", "I", "B"
+    badge: string
+    // the shortcut of the slide, otherwise the one its label gives
+    key: string
+    number?: number
+}
+
+// what a shortcut says about a stanza
+export function getKeyType(key: string): StanzaType | "" {
+    if (VERSE_KEYS.includes(key)) return "verse"
+    return (Object.keys(TYPE_KEYS) as (keyof typeof TYPE_KEYS)[]).find((type) => TYPE_KEYS[type] === key) || ""
+}
+
+export function getNameType(name: string): { type: StanzaType; number?: number } {
+    const text = (name || "").toLowerCase().trim()
+    const number = Number(text.match(/(\d+)\s*$/)?.[1]) || undefined
+
+    if (/^(bridge|b$)|anu\s*pallavi|அனு\s*பல்லவி/.test(text)) return { type: "bridge" }
+    if (/^(chorus|c$)|pallavi|பல்லவி/.test(text)) return { type: "chorus" }
+    if (/^(intro|i$)/.test(text)) return { type: "intro" }
+    if (!text || text === "." || /^(verse|vers|stanza|saranam|charanam|சரணம்)\s*\d*$/.test(text)) return { type: "verse", number }
+    return { type: "other" }
+}
+
+// the stanzas of a song in order, with the same labels and keys everywhere
+export function getStanzaInfos(refs: Ref[], slides: { [key: string]: any } | undefined): StanzaInfo[] {
+    const groups: { id: string; name: string; index: number; key: string; type: StanzaType; number?: number }[] = []
+    new Set(refs.map(getStanzaId)).forEach((id) => {
+        const slide = id ? slides?.[id] : null
+        if (!slide) return
+
+        const all = refs.filter((ref) => getStanzaId(ref) === id)
+        const key = String(all.map((ref) => ref.data?.actions?.slide_shortcut?.key).find(Boolean) || slide.actions?.slide_shortcut?.key || "").toLowerCase()
+        const name = (slide.group || "").trim()
+        const byName = getNameType(name)
+        // translated names
+        const type = byName.type === "other" && slide.globalGroup ? getNameType(slide.globalGroup).type : byName.type
+
+        // a slide called "Verse" with the chorus key is the chorus
+        const keyType = getKeyType(key)
+        const isMarked = type === "verse" && !!keyType && keyType !== "verse"
+        groups.push({ id: id!, name, index: all[0].layoutIndex ?? 0, key, type: isMarked ? (keyType as StanzaType) : type, number: isMarked ? undefined : byName.number })
+    })
+
+    // songs made before had the verse keys in order for everything, so there they don't tell the verse number
+    const keysInOrder = isKeysInOrder(groups)
+
+    let verses = 0
+    groups.forEach((group) => {
+        if (group.type !== "verse") return
+        const byKey = keysInOrder ? 0 : VERSE_KEYS.indexOf(group.key) + 1
+        group.number = group.number || byKey || verses + 1
+        verses = Math.max(verses, group.number)
+    })
+
+    // KEYS
+
+    const used = new Set(groups.map((a) => a.key).filter(Boolean))
+    const claim = (key: string | undefined) => {
+        if (!key || used.has(key)) return ""
+        used.add(key)
+        return key
+    }
+    const keys = groups.map((group) => group.key || claim(group.type === "verse" ? VERSE_KEYS[group.number! - 1] : TYPE_KEYS[group.type as keyof typeof TYPE_KEYS]))
+
+    return groups.map((group, i) => {
+        // everything else (like a pre-chorus) has the ones after the last verse
+        const key = keys[i] || claim(VERSE_KEYS.slice(verses).find((a) => !used.has(a)))
+        const typeLabel = TYPE_LABELS[group.type as keyof typeof TYPE_LABELS]
+        const label = typeLabel || (group.type === "verse" ? `Verse ${group.number}` : group.name.replaceAll("_", " ").replace(/(^|[\s-])\p{L}/gu, (a) => a.toUpperCase()))
+        return { id: group.id, index: group.index, type: group.type, number: group.number, label, badge: group.type === "verse" ? String(group.number) : label[0] || "", key }
+    })
+}
+
+const isKeysInOrder = (groups: { type: StanzaType; key: string }[]) => groups.some((a) => a.type in TYPE_KEYS && VERSE_KEYS.includes(a.key))
+
+// the stanza a key is for: "a" is the chorus, "w" is verse 2
+export function findStanzaByKey(infos: StanzaInfo[], key: string): StanzaInfo | undefined {
+    const type = getKeyType(key)
+    const byLabel = infos.find((a) => a.type === type && (type !== "verse" || a.number === VERSE_KEYS.indexOf(key) + 1))
+    const byKey = infos.find((a) => a.key === key)
+    return isKeysInOrder(infos) ? byLabel || byKey : byKey || byLabel
+}
+
+// a line that only has a label, without needing brackets: "Chorus", "(Intro)", "Verse 2 -", "பல்லவி"
+export function getLabelLine(line: string): string {
+    const text = line
+        .trim()
+        .replace(/^[([{*#_\-–—\s]+|[)\]}*#_\-–—:.\s]+$/g, "")
+        .trim()
+    return /^(verse|stanza|saranam|charanam|chorus|refrain|pallavi|anu\s*pallavi|intro|outro|bridge|pre[\s-]?chorus|சரணம்|பல்லவி|அனு\s*பல்லவி)\s*\d{0,2}$/i.test(text) ? text : ""
+}

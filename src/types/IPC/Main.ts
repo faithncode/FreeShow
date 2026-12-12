@@ -9,6 +9,7 @@ import type { _store } from "../../electron/data/store"
 import type { EncoderDetection } from "../../electron/streaming/encoderDetection"
 import type { TimecodeMode } from "../../electron/timecode/timecode"
 import type { AIProviderId, AiSetupOptions, EngineStatus } from "../ai/Ai"
+import type { LinkConfig, LinkMessage, LinkShowFile } from "../Link"
 import type { SttEngineOptions } from "../ai/AiSettings"
 import type { ErrorLog, FileFolder, LessonsData, LyricSearchResult, MainFilePaths, Media, MediaCodecInfo, OS, SpotifyState, Subtitle } from "../Main"
 import type { Output } from "../Output"
@@ -157,6 +158,15 @@ export enum Main {
     RESTORE_CLOUD_BACKUP = "RESTORE_CLOUD_BACKUP",
     GET_CONVERSATION_ID = "GET_CONVERSATION_ID",
     SEND_SOCKET_MESSAGE = "SEND_SOCKET_MESSAGE",
+    // LINK (another FreeShow computer)
+    LINK_START = "LINK_START",
+    LINK_STOP = "LINK_STOP",
+    LINK_SEND = "LINK_SEND",
+    LINK_SAVE = "LINK_SAVE",
+    LINK_READ_SHOWS = "LINK_READ_SHOWS",
+    LINK_WRITE_SHOWS = "LINK_WRITE_SHOWS",
+    LINK_REMOVE_SHOWS = "LINK_REMOVE_SHOWS",
+    LINK_BACKUP = "LINK_BACKUP",
     // Provider-based routing
     PROVIDER_LOAD_SERVICES = "PROVIDER_LOAD_SERVICES",
     PROVIDER_CONNECTIONS = "PROVIDER_CONNECTIONS",
@@ -281,6 +291,13 @@ export interface MainSendPayloads {
     [Main.CLOUD_DATA]: { id: SyncProviderId; churchId: string; teamId: string }
     [Main.CLOUD_SYNC]: { id: SyncProviderId; churchId: string; teamId: string; method: "merge" | "read_only" | "upload" | "replace" }
     [Main.RESTORE_CLOUD_BACKUP]: { id: SyncProviderId; churchId: string; teamId: string }
+    // LINK
+    [Main.LINK_START]: LinkConfig
+    [Main.LINK_SEND]: LinkMessage
+    [Main.LINK_SAVE]: { link: any }
+    [Main.LINK_READ_SHOWS]: { shows: { id: string; name: string }[] }
+    [Main.LINK_WRITE_SHOWS]: { shows: LinkShowFile[]; keepOld?: boolean }
+    [Main.LINK_REMOVE_SHOWS]: { shows: { id: string; name: string }[] }
     [Main.GET_CONVERSATION_ID]: { teamId: string }
     [Main.SEND_SOCKET_MESSAGE]: { churchId: string; teamId: string; displayName: string; content: string }
     // Provider-based routing
@@ -407,6 +424,10 @@ export interface MainReturnPayloads {
     [Main.CLOUD_SYNC]: Promise<{ success?: boolean; error?: string; changedFiles?: any[]; downloadedShowIds?: string[]; replacedShows?: string[] }>
     [Main.GET_CONVERSATION_ID]: Promise<string | null>
     [Main.SEND_SOCKET_MESSAGE]: Promise<boolean>
+    // LINK
+    [Main.LINK_READ_SHOWS]: Promise<LinkShowFile[]>
+    [Main.LINK_WRITE_SHOWS]: Promise<string[]>
+    [Main.LINK_BACKUP]: Promise<boolean>
     // Provider-based routing
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }
     [Main.PROVIDER_DISCONNECT]: { success: boolean }

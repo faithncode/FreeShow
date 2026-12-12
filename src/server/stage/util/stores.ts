@@ -52,6 +52,8 @@ export let progressData: Writable<any> = writable({})
 export let metronome: Writable<any> = writable({})
 export let metronomeTimer: Writable<{ beat: number; timeToNext: number }> = writable({ beat: 0, timeToNext: 0 })
 
+// the last time a stanza was picked while that is turned off in FreeShow
+export let pressOff: Writable<number> = writable(0)
 export let peekStanza: Writable<{
     showId: string
     groupId: string
@@ -65,6 +67,7 @@ export let peekStanza: Writable<{
 } | null> = writable(null)
 // the song the stage works with: what is live, otherwise the last one shown or the one opened
 export let stageContext: Writable<{ id: string; layout?: string } | null> = writable(null)
+export let stageMessage: Writable<{ text: string } | null> = writable(null)
 export let showStanzaMenu: Writable<boolean> = writable(false)
 
 /////

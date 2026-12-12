@@ -1,6 +1,6 @@
 {
     "name": "freeshow",
-    "version": "1.6.8-faith.1",
+    "version": "1.6.8-faith.2",
     "private": true,
     "main": "build/electron/index.js",
     "description": "Show song lyrics and more for free!",
@@ -108,7 +108,6 @@
         "rollup-plugin-livereload": "^2.0.5",
         "rollup-plugin-serve": "^3.0.0",
         "rollup-plugin-svelte": "^7.2.2",
-        "socket.io-client": "^4.8.1",
         "stylelint": "^16.23.1",
         "stylelint-config-html": "^1.1.0",
         "stylelint-use-logical": "^2.1.2",
@@ -155,6 +154,7 @@
         "sharp": "^0.35.4",
         "slideshow": "github:vassbo/slideshow#58f8a1e",
         "socket.io": "^4.8.1",
+        "socket.io-client": "^4.8.4",
         "uid": "^2.0.2",
         "upath": "^2.0.1",
         "word-extractor": "^1.0.4",

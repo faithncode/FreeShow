@@ -1,9 +1,10 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { LayoutRef, Line } from "../../../types/Show"
+    import { filterLines, getStanzaInfos, getStanzaRefs, STANZA_LANGUAGES, type StanzaLanguage } from "../../../common/stanza"
     import { getLayoutRef } from "../helpers/show"
     import { send } from "../util/socket"
-    import { output, peekStanza, showsCache, showStanzaMenu, stageContext } from "../util/stores"
+    import { output, peekStanza, pressOff, showsCache, showStanzaMenu, stageContext } from "../util/stores"
 
     // Phone-friendly stanza grid controller (?stanza=1).
     // Tap a card to request that stanza on stage (queued in "next unseen" or shown for a few seconds, set in FreeShow's StageShow popup) or, in LIVE mode, jump the live output to it.
@@ -11,7 +12,7 @@
     const SETTINGS_KEY = "freeshow_stanza_controller_settings"
 
     type StanzaType = "chorus" | "intro" | "bridge" | "verse"
-    type Lang = "original" | "tamil" | "tanglish"
+    type Lang = StanzaLanguage
     type TapMode = "peek" | "live"
     type Columns = "auto" | 2 | 3 | 4
     type LineCount = 1 | 2 | 3 | 4 | "all"
@@ -35,9 +36,6 @@
         verse: "#8b93a7"
     }
 
-    // Same rules as the numpad controller / stage guide: slide shortcut key first, then group name.
-    // Verse hotkeys 1-11 -> Q W E R T Y U I O P [ ; A = chorus, S = intro, B = bridge
-    const VERSE_KEYS = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "["]
 
     // ── Settings (persisted per phone) ───────────────────────────────────────
     let lang: Lang = "original"
@@ -94,51 +92,6 @@
         return (line.text || []).map((t) => t.value || "").join("")
     }
 
-    function containsTamil(text: string): boolean {
-        return /[஀-௿]/.test(text)
-    }
-
-    /**
-     * Bilingual songs are stored as pairs: Tamil line followed by its transliteration.
-     * 'tamil' / 'tanglish' keep one side of each pair; anything that isn't clean pairs is returned as-is.
-     */
-    function filterLines(lines: string[], l: Lang): string[] {
-        if (l === "original" || lines.length < 2 || lines.length % 2 !== 0) return lines
-
-        const filtered: string[] = []
-        for (let i = 0; i < lines.length; i += 2) {
-            const first = lines[i].trim()
-            const second = (lines[i + 1] || "").trim()
-            if (!first || !second || !containsTamil(first) || containsTamil(second)) return lines
-            filtered.push(l === "tamil" ? first : second)
-        }
-        return filtered.length ? filtered : lines
-    }
-
-    function classify(rawName: string, explicitKey: string, verseCounter: { n: number }): { type: StanzaType; label: string; badge: string } {
-        const CHORUS = { type: "chorus" as const, label: "Chorus", badge: "C" }
-        const INTRO = { type: "intro" as const, label: "Intro", badge: "I" }
-        const BRIDGE = { type: "bridge" as const, label: "Bridge", badge: "B" }
-        const verse = (num: number) => ({ type: "verse" as const, label: `Verse ${num}`, badge: String(num) })
-
-        // 1. the slide shortcut key decides
-        const k = explicitKey
-        if (k === "a") return CHORUS
-        if (k === "s") return INTRO
-        if (k === "b") return BRIDGE
-        const keyIndex = VERSE_KEYS.indexOf(k)
-        if (keyIndex >= 0) return verse(keyIndex + 1)
-
-        // 2. no key: fall back to the group name
-        const n = rawName.toLowerCase()
-        if (n.includes("anupallavi") || n.startsWith("bridge") || n === "b") return BRIDGE
-        if (n.startsWith("chorus") || n === "c" || n.includes("pallavi")) return CHORUS
-        if (n.startsWith("intro") || n === "i") return INTRO
-
-        const nameNum = n.match(/(?:verse|stanza|saranam|charanam)\s*(\d+)/i)
-        return verse(nameNum ? parseInt(nameNum[1]) : ++verseCounter.n)
-    }
-
     let cards: StanzaCard[] = []
     $: cards = show && showRef.length ? computeCards(showRef, show, slideIndex, seenGroupIds) : []
     $: currentCard = cards.find((c) => c.isCurrent)
@@ -163,7 +116,7 @@
         // groups with identical text (e.g. duplicated chorus slides) collapse into one card
         const seenContent = new Map<string, number>()
         const result: StanzaCard[] = []
-        const verseCounter = { n: 0 }
+        const infos = new Map(getStanzaInfos(refs, s.slides).map((info) => [info.id, info]))
 
         order.forEach((gId) => {
             const slide = s.slides[gId]
@@ -171,7 +124,7 @@
             const gRefs = map.get(gId) || []
 
             const lines: string[] = []
-            gRefs.forEach((r) => {
+            getStanzaRefs(refs, gId).forEach((r) => {
                 s.slides[r.id]?.items?.forEach((item: any) => {
                     if ((item.type || "text") !== "text") return
                     ;(item.lines || []).forEach((line: Line) => {
@@ -189,15 +142,10 @@
                 return
             }
 
-            let explicitKey = ""
-            for (const r of gRefs) {
-                const key = r.data?.actions?.slide_shortcut?.key || slide.actions?.slide_shortcut?.key
-                if (key) {
-                    explicitKey = String(key).toLowerCase()
-                    break
-                }
-            }
-            const { type, label, badge } = classify((slide.group || "").trim(), explicitKey, verseCounter)
+            const info = infos.get(gId)
+            if (!info) return
+            const { label, badge } = info
+            const type = info.type === "other" ? "verse" : info.type
 
             if (fingerprint) seenContent.set(fingerprint, result.length)
             result.push({
@@ -241,15 +189,17 @@
             return
         }
 
-        // tapping the stanza that is waiting in "next unseen" shows it on stage
-        if (peekedGroupId === card.groupId && requestState === "queued") {
-            send("STAGE_NEXT")
-            flashToast(`${card.label} is now on stage`)
-            return
-        }
-
+        // what the first and second tap does is set in FreeShow
         send("PEEK_STANZA", { groupId: card.groupId, layoutIndex: card.firstSlideIndex })
         flashToast(`${card.label} requested`)
+        tapTime = Date.now()
+    }
+
+    // only said on the phone that was just used
+    let tapTime = 0
+    $: pressedWhileOff($pressOff)
+    function pressedWhileOff(time: number) {
+        if (time && Date.now() - tapTime < 3000) flashToast("Requests are turned off in FreeShow")
     }
 
     // same as the numpad: Next shows the queued stanza on stage, Sync goes back to the main screen
@@ -273,12 +223,6 @@
     })
 
     const COLUMN_OPTIONS: Columns[] = ["auto", 2, 3, 4]
-
-    const LANG_OPTIONS: { id: Lang; label: string }[] = [
-        { id: "original", label: "Both" },
-        { id: "tamil", label: "தமிழ்" },
-        { id: "tanglish", label: "Tanglish" }
-    ]
 </script>
 
 <div class="app">
@@ -373,7 +317,7 @@
             <div class="setting">
                 <span class="setting-label">Lyrics language</span>
                 <div class="segmented">
-                    {#each LANG_OPTIONS as opt}
+                    {#each STANZA_LANGUAGES as opt}
                         <button class:active={lang === opt.id} on:click={() => (lang = opt.id)}>{opt.label}</button>
                     {/each}
                 </div>

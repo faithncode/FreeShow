@@ -24,6 +24,8 @@
     import TimerControls from "../tools/TimerControls.svelte"
     import ClearButtons from "./ClearButtons.svelte"
     import IcecastStatus from "./IcecastStatus.svelte"
+    import LinkBar from "../../../link/LinkBar.svelte"
+    import StageMessageBar from "../../../link/StageMessageBar.svelte"
     import MultiOutputs from "./MultiOutputs.svelte"
     import SpotifyController from "./SpotifyController.svelte"
 
@@ -297,6 +299,8 @@
             {/if}
         </div>
 
+        <LinkBar />
+        <StageMessageBar />
         <IcecastStatus />
         <SpotifyController />
     {/if}

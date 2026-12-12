@@ -3,7 +3,7 @@ import { Main } from "../../../types/IPC/Main"
 import { requestMain } from "../../IPC/main"
 import { showStanzaMenu, special } from "../../stores"
 import { isTypingTarget } from "../../utils/shortcutsHelper"
-import { stageRequests } from "../stage/stageRequests"
+import { stageNext, stageRequests, stageSync } from "../stage/stageRequests"
 import { peekStanzaAction, toggleStageMenuAction } from "./apiHelper"
 import { createNumpadGuard, findNumpadDevice, getNumpadFunction, isNumpadBackspace } from "./numpadKeys"
 
@@ -51,10 +51,10 @@ export function receivedNumpad(data: number[]) {
 
     if (action.type === "menu") toggleStageMenuAction()
     // "previous" returns the stage to what is on the main screen
-    else if (action.type === "previous") stageRequests.sync()
-    else if (action.type === "next") stageRequests.next()
+    else if (action.type === "previous") stageSync()
+    else if (action.type === "next") stageNext()
     else if (action.type === "peek") {
-        peekStanzaAction({ key: action.key })
+        peekStanzaAction({ key: action.key }, "numpad")
         if (get(showStanzaMenu)) toggleStageMenuAction(false)
     }
 }

@@ -90,6 +90,7 @@ import {
     variables,
     windowState
 } from "../stores"
+import { receiveLinkMessage, receiveLinkStatus } from "../link/link"
 import { setupCloudSync } from "../utils/cloudSync"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
@@ -223,6 +224,8 @@ export const mainResponses: MainResponses = {
         alertMessage.set("<h3>Updated shows</h3><br>● Old shows: " + oldCount + "<br>● New shows: " + newCount)
         activePopup.set("alert")
     },
+    [ToMain.LINK_STATUS]: (a) => receiveLinkStatus(a),
+    [ToMain.LINK_MESSAGE]: (a) => receiveLinkMessage(a),
     [ToMain.BACKUP]: ({ finished, path }) => {
         if (!finished) return activePopup.set(null)
 

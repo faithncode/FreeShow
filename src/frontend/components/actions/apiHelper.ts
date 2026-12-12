@@ -8,10 +8,12 @@ import { clearAudio } from "../../audio/audioFading"
 import { AudioPlayer } from "../../audio/audioPlayer"
 import { AudioPlaylist } from "../../audio/audioPlaylist"
 import { dbToGain } from "../../audio/dBUtils"
-import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, activeTimers, allOutputs, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, openScripture, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, showStanzaMenu, singerAlert, sortedShowsList, special, styles, timers, variables } from "../../stores"
+import { activeDrawerTab, activeEdit, activePage, activeProject, activeShow, activeTimers, allOutputs, audioChannelsData, audioPlaylists, audioRouting, draw, drawSettings, drawTool, folders, groupNumbers, groups, media, openScripture, outLocked, outputs, overlays, pdfImports, playingAudio, playingMetronome, projects, refreshEditSlide, selected, shows, showsCache, showStanzaMenu, singerAlert, sortedShowsList, special, stagePeekStanza, styles, timers, variables } from "../../stores"
 import { isOutputWindow, newToast, triggerFunction } from "../../utils/common"
 import { send } from "../../utils/request"
 import { getStageSong, stageRequests } from "../stage/stageRequests"
+import { getAlertSeconds, getPress, type PressSource, type SentPress } from "../stage/stanzaPress"
+import { toLinked } from "../../link/linkStore"
 import { parseEngScriptureRefToNumbers, resolveScriptureReference } from "../drawer/bible/scripture"
 import { isOutputRecording, startOutputRecording, stopOutputRecording } from "../drawer/live/recorder"
 import { getDynamicValue } from "../edit/scripts/itemHelpers"
@@ -25,6 +27,8 @@ import { getActiveOutputs, getAllEnabledOutputs, getCurrentStyle, getFirstActive
 import { setRandomValue } from "../helpers/randomValue"
 import { loadShows, setShow } from "../helpers/setShow"
 import { getLabelId, getLayoutRef } from "../helpers/show"
+import { getSongRefs } from "../stage/stanzaRefs"
+import { findStanzaByKey, getStanzaId, getStanzaInfos, VERSE_KEYS } from "../../../common/stanza"
 import { playNextGroup, selectProjectShow, updateOut } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { VideoPlayer } from "../media/video/videoPlayer"
@@ -91,127 +95,52 @@ export function gotoGroup(dataGroupId: string) {
     playNextGroup(globalGroupIds, { showRef, outSlide, currentShowId })
 }
 
-const VERSE_KEYS = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"]
-
 export function findStanzaIndexByKey(key: string, currentShowId: string, showRef: any[]): number {
     const lk = (key || "").toLowerCase().trim()
     if (!lk) return -1
     const show = get(showsCache)[currentShowId] || _show(currentShowId).get()
     if (!show?.slides) return -1
 
-    let normalizedKey = lk
-    const asNum = parseInt(lk)
-    if (!isNaN(asNum) && asNum >= 1 && asNum <= VERSE_KEYS.length) {
-        normalizedKey = VERSE_KEYS[asNum - 1] || lk
-    } else if (lk === "chorus") {
-        normalizedKey = "a"
-    } else if (lk === "intro") {
-        normalizedKey = "s"
-    } else if (lk === "bridge") {
-        normalizedKey = "b"
-    }
+    const names: { [key: string]: string } = { chorus: "a", intro: "s", bridge: "b" }
+    const normalizedKey = VERSE_KEYS[parseInt(lk) - 1] || names[lk] || lk
 
-    // 1. Direct match on slide shortcut
-    for (let i = 0; i < showRef.length; i++) {
-        const ref = showRef[i]
-        const slide = show.slides[ref.id]
-        const explicitKey = (ref.data?.actions?.slide_shortcut?.key || slide?.actions?.slide_shortcut?.key || "").toLowerCase().trim()
-        if (explicitKey && (explicitKey === normalizedKey || explicitKey === lk)) return i
-    }
+    const stanza = findStanzaByKey(getStanzaInfos(showRef, show.slides), normalizedKey)
+    if (stanza) return stanza.index
 
-    // 2. Derive from group name
-    let verseCount = 0
-    const seenParents = new Set<string>()
-
-    for (let i = 0; i < showRef.length; i++) {
-        const ref = showRef[i]
-        const gId = ref.type === "child" ? ref.parent?.id : ref.id
-        if (!gId || seenParents.has(gId)) continue
-        seenParents.add(gId)
-
-        const slide = show.slides[gId]
-        const rawName = (slide?.group || "").toLowerCase().trim()
-        let derivedKey = ""
-
-        if (rawName.startsWith("chorus") || rawName === "c" || rawName.includes("pallavi")) derivedKey = "a"
-        else if (rawName.startsWith("intro") || rawName === "i") derivedKey = "s"
-        else if (rawName.startsWith("bridge") || rawName === "b" || rawName.includes("anupallavi")) derivedKey = "b"
-        else {
-            const match = rawName.match(/(?:verse|stanza|saranam|charanam)\s*(\d+)/i)
-            if (match) {
-                const num = parseInt(match[1])
-                derivedKey = VERSE_KEYS[num - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-            } else {
-                verseCount++
-                derivedKey = VERSE_KEYS[verseCount - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-            }
-        }
-
-        if (derivedKey === normalizedKey || derivedKey === lk) return i
-    }
-
-    return -1
+    // a slide inside a stanza can have a shortcut as well
+    return showRef.findIndex((ref) => (ref.data?.actions?.slide_shortcut?.key || "").toLowerCase().trim() === normalizedKey)
 }
 
-// the key the operator presses to show a stanza on the main screen: the slide shortcut, otherwise the key its group name gives
-// (A chorus, S intro, B bridge, Q W E R T Y U I O P [ verses), the same as findStanzaIndexByKey uses
-function getStanzaShortcutKey(showId: string, showRef: ReturnType<typeof getLayoutRef>, targetIndex: number): string {
+// the key the operator presses to show a stanza on the main screen: the slide shortcut, otherwise the key its label gives
+// (A chorus, S intro, B bridge, Q W E R T Y U I O P [ ] verses), the same as findStanzaIndexByKey uses
+export function getStanzaShortcutKey(showId: string, showRef: ReturnType<typeof getLayoutRef>, targetIndex: number): string {
     const show = get(showsCache)[showId] || _show(showId).get()
     const target = showRef[targetIndex]
     if (!show?.slides || !target) return ""
 
-    const targetGroup = target.type === "child" ? target.parent?.id : target.id
-    const explicit = (target.data?.actions?.slide_shortcut?.key || show.slides[target.id]?.actions?.slide_shortcut?.key || "").trim()
-    if (explicit) return explicit.toLowerCase()
-
-    let verseCount = 0
-    const seenParents = new Set<string>()
-    for (const ref of showRef) {
-        const gId = ref.type === "child" ? ref.parent?.id : ref.id
-        if (!gId || seenParents.has(gId)) continue
-        seenParents.add(gId)
-
-        const rawName = (show.slides[gId]?.group || "").toLowerCase().trim()
-        let derivedKey = ""
-        if (rawName.startsWith("chorus") || rawName === "c" || rawName.includes("pallavi")) derivedKey = "a"
-        else if (rawName.startsWith("intro") || rawName === "i") derivedKey = "s"
-        else if (rawName.startsWith("bridge") || rawName === "b" || rawName.includes("anupallavi")) derivedKey = "b"
-        else {
-            const match = rawName.match(/(?:verse|stanza|saranam|charanam)\s*(\d+)/i)
-            if (match) derivedKey = VERSE_KEYS[parseInt(match[1]) - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-            else {
-                verseCount++
-                derivedKey = VERSE_KEYS[verseCount - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-            }
-        }
-
-        if (gId === targetGroup) return derivedKey
-    }
-
-    return ""
+    const explicit = (target.data?.actions?.slide_shortcut?.key || "").trim()
+    return explicit.toLowerCase() || getStanzaInfos(showRef, show.slides).find((a) => a.id === getStanzaId(target))?.key || ""
 }
 
-// "queue" (default): the stanza waits in the "next unseen" box until Next is pressed
-// "peek": the stanza is shown as current on stage right away and the stage syncs back after a few seconds
+// shown on stage for some seconds, unless something else was picked since
 let peekSyncTimer: ReturnType<typeof setTimeout> | null = null
-// seconds from the connect settings (default 7), used for the stage peek and the alert on the main screen
-function getPeekMs() {
-    const seconds = Number(get(special).stagePeekDuration)
-    return (seconds >= 1 && seconds <= 60 ? seconds : 7) * 1000
-}
-
-function applyRequestMode() {
+function clearPeekTimer() {
     if (peekSyncTimer) clearTimeout(peekSyncTimer)
     peekSyncTimer = null
-
-    const settings = get(special)
-    if (settings.stageRequestMode !== "peek") return
-
-    stageRequests.showNow()
-    peekSyncTimer = setTimeout(() => stageRequests.sync(), getPeekMs())
+}
+function syncAfter(seconds: number, showId: string, groupId: string) {
+    peekSyncTimer = setTimeout(() => {
+        const request = get(stagePeekStanza)
+        if (request?.state === "live" && request.showId === showId && request.groupId === groupId) stageRequests.sync()
+    }, seconds * 1000)
 }
 
-export function peekStanzaAction(data: { key?: string; index?: number; layoutIndex?: number; groupId?: string; until?: number }) {
+// a stanza that only gave an alert leaves nothing on stage to compare with
+let lastAlert = { id: "", time: 0 }
+
+type PeekData = { key?: string; index?: number; layoutIndex?: number; groupId?: string } & SentPress
+// what it does is set for each source, "from" is the name of the linked computer it was picked on
+export function peekStanzaAction(data: PeekData, source: PressSource = "phone", from = "") {
     const outputStores = isOutputWindow() ? get(allOutputs) : get(outputs)
     const activeIds = getActiveOutputs(outputStores, false, true, true)
     const currentOutput =
@@ -225,47 +154,65 @@ export function peekStanzaAction(data: { key?: string; index?: number; layoutInd
     const currentShowId = (outSlide?.id !== "temp" && outSlide?.id) || getStageSong() || null
     if (!currentShowId) return
 
-    const showRef = getLayoutRef(currentShowId)
+    const showAlert = (stanza: string, key?: string) => {
+        const until = Date.now() + getAlertSeconds(get(special)) * 1000
+        singerAlert.set({ stanza, key, timestamp: Date.now(), until, from: from || undefined })
+        // standard toast fallback
+        newToast(`🎤 ${from || "Singer"}: ${key ? key.toUpperCase() : stanza}`)
+    }
+
+    const showRef = getSongRefs(currentShowId)
     let targetIndex = data.index ?? data.layoutIndex ?? -1
 
     if (targetIndex < 0 && data.key) {
         targetIndex = findStanzaIndexByKey(data.key, currentShowId, showRef)
     }
 
-    if (targetIndex >= 0 && targetIndex < showRef.length) {
-        const ref = showRef[targetIndex]
-        const groupId = data.groupId || (ref ? (ref.type === "child" ? ref.parent?.id : ref.id) : undefined)
-        const show = get(showsCache)[currentShowId] || _show(currentShowId).get()
-        const rawGroupName = groupId && show?.slides?.[groupId]?.group
-        // the same key is shown for the numpad and the phone: the one pressed to show it on the main screen
-        const shortcutKey = getStanzaShortcutKey(currentShowId, showRef, targetIndex) || data.key || ""
-        const stanzaLabel = rawGroupName ? rawGroupName.trim() : shortcutKey ? `Key ${shortcutKey.toUpperCase()}` : `Slide ${targetIndex + 1}`
-        const untilTime = data.until || (Date.now() + getPeekMs())
-
-        // Eye-catching top-right alert for the lyrics operator
-        singerAlert.set({
-            stanza: stanzaLabel,
-            key: shortcutKey || undefined,
-            timestamp: Date.now(),
-            until: untilTime
-        })
-
-        // Standard toast fallback
-        newToast(`🎤 Singer Key: ${shortcutKey ? shortcutKey.toUpperCase() : stanzaLabel}`)
-
-        if (groupId) {
-            stageRequests.request({ showId: currentShowId, groupId, layoutIndex: targetIndex, key: data.key })
-            applyRequestMode()
-        }
-    } else if (data.key) {
-        singerAlert.set({
-            stanza: data.key.toUpperCase(),
-            key: data.key,
-            timestamp: Date.now(),
-            until: Date.now() + getPeekMs()
-        })
-        newToast(`🎤 Singer requested: ${data.key.toUpperCase()}`)
+    if (targetIndex < 0 || targetIndex >= showRef.length) {
+        if (data.key) showAlert(data.key.toUpperCase(), data.key)
+        return
     }
+
+    const ref = showRef[targetIndex]
+    const groupId = data.groupId || (ref ? (ref.type === "child" ? ref.parent?.id : ref.id) : undefined)
+    if (!groupId) return
+
+    const show = get(showsCache)[currentShowId] || _show(currentShowId).get()
+    const groupName = getStanzaInfos(showRef, show?.slides).find((a) => a.id === groupId)?.label
+    // the same key is shown for the numpad and the phone: the one pressed to show it on the main screen
+    const shortcutKey = getStanzaShortcutKey(currentShowId, showRef, targetIndex) || data.key || ""
+    const stanzaLabel = groupName ? groupName : shortcutKey ? `Key ${shortcutKey.toUpperCase()}` : `Slide ${targetIndex + 1}`
+
+    const current = get(stagePeekStanza)
+    const isWaiting = current?.showId === currentShowId && current.groupId === groupId && current.state !== "synced"
+    const alertId = currentShowId + groupId
+    const isRepeated = isWaiting || (lastAlert.id === alertId && Date.now() - lastAlert.time < 20000)
+    const { action, seconds } = getPress(get(special), source, isRepeated, data)
+    if (action === "off") {
+        // the phone says that nothing was requested
+        if (source === "phone") send(STAGE, ["PRESS_OFF"], Date.now())
+        return
+    }
+    lastAlert = action === "alert" ? { id: alertId, time: Date.now() } : { id: "", time: 0 }
+
+    if (action === "live") {
+        if (get(outLocked)) return
+        clearPeekTimer()
+        selectSlideByIndex({ showId: currentShowId, layoutId: outSlide?.id === currentShowId ? outSlide?.layout : undefined, index: targetIndex })
+        return
+    }
+
+    // the one pressing the buttons in the app already sees it
+    if (source !== "app") showAlert(stanzaLabel, shortcutKey || undefined)
+    if (!from) toLinked("SINGER", { action: "request", showId: currentShowId, groupId, layoutIndex: targetIndex, key: shortcutKey, stanza: stanzaLabel, press: action, seconds })
+
+    if (action === "alert") return stageRequests.touch()
+
+    // "none" only highlights it if it is current on stage
+    if (action !== "none") clearPeekTimer()
+    stageRequests.request({ showId: currentShowId, groupId, layoutIndex: targetIndex, key: data.key })
+    if (action === "stage" || action === "peek") stageRequests.showNow()
+    if (action === "peek") syncAfter(seconds, currentShowId, groupId)
 }
 
 export function jumpStanzaAction(data: { key?: string; index?: number }) {
@@ -274,7 +221,7 @@ export function jumpStanzaAction(data: { key?: string; index?: number }) {
     const currentShowId = outSlide?.id || (get(activeShow) !== null ? (get(activeShow)!.type === undefined || get(activeShow)!.type === "show" ? get(activeShow)!.id : null) : null)
     if (!currentShowId) return
 
-    const showRef = getLayoutRef(currentShowId)
+    const showRef = getSongRefs(currentShowId)
     let targetIndex = data.index ?? -1
 
     if (targetIndex < 0 && data.key) {
@@ -287,8 +234,9 @@ export function jumpStanzaAction(data: { key?: string; index?: number }) {
     }
 }
 
-export function toggleStageMenuAction(open?: boolean) {
+export function toggleStageMenuAction(open?: boolean, fromLinked = false) {
     const nextState = typeof open === "boolean" ? open : !get(showStanzaMenu)
+    if (!fromLinked) toLinked("SINGER", { action: "menu", open: nextState })
     showStanzaMenu.set(nextState)
     send(STAGE, ["MENU_TOGGLE"], { open: nextState })
     send(OUTPUT, ["STAGE_SHOW_MENU"], nextState)

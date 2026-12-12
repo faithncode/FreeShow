@@ -57,6 +57,7 @@ import {
     special,
     stagePeekStanza,
     stageContext,
+    stageMessage,
     stageShows,
     styles,
     renderGroups,
@@ -242,6 +243,7 @@ export const receiveOUTPUTasOUTPUT: any = {
     STAGE: (a: any) => stageShows.set(a),
     STAGE_PEEK_STANZA: (a: any) => stagePeekStanza.set(a),
     STAGE_CONTEXT: (a: any) => stageContext.set(a),
+    STAGE_MESSAGE: (a: any) => stageMessage.set(a),
     STAGE_SHOW_MENU: (a: any) => showStanzaMenu.set(a),
 
     // for dynamic values

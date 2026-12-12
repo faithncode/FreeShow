@@ -89,6 +89,8 @@ type Options = {
     // the song to use while nothing is on the main screen (a song that is open, or was just cleared)
     getContext?: () => LiveStanza
     publish: (request: StageRequest | null) => void
+    // 0 = the stage stays ahead until it is synced
+    getIdleMs?: () => number
     // returns a function that cancels the timer
     schedule?: (callback: () => void, ms: number) => () => void
 }
@@ -133,7 +135,11 @@ export function createStageRequests(options: Options) {
     // restarted by any singer input
     function touch() {
         cancelIdle?.()
+        cancelIdle = null
         idlePaused = false
+        const idleMs = options.getIdleMs?.() ?? IDLE_SYNC_MS
+        if (!idleMs) return
+
         cancelIdle = (options.schedule || startTimer)(() => {
             if (!current) return
             // a cleared main screen (e.g. during music) keeps what the singer queued
@@ -142,7 +148,7 @@ export function createStageRequests(options: Options) {
                 return
             }
             sync()
-        }, IDLE_SYNC_MS)
+        }, idleMs)
     }
 
     // show the queued stanza as current on stage

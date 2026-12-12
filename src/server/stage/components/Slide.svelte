@@ -1,8 +1,10 @@
 <script lang="ts">
+    import StageMessage from "../../../common/StageMessage.svelte"
+    import { applyStageText } from "../../../common/stanza"
     import { getStyleResolution } from "../../common/util/getStyleResolution"
     import { clone } from "../../common/util/helpers"
     import { getSlideTextItems, shouldItemBeShown } from "../util/itemHelpers"
-    import { output, stageLayout } from "../util/stores"
+    import { output, stageLayout, stageMessage } from "../util/stores"
     import Stagebox from "./Stagebox.svelte"
     import Zoomed from "./Zoomed.svelte"
 
@@ -38,6 +40,8 @@
         }
     })
 
+    $: stageItems = Object.entries($stageLayout?.items || {}).map(([id, item]) => [id, applyStageText(item, $stageLayout?.settings)] as const)
+
     let layoutMounted = false
     setContext("layoutMounted", () => layoutMounted)
     $: if ($stageLayout || resizeKey) {
@@ -48,6 +52,11 @@
     }
 </script>
 
+<div class="column">
+{#if $stageMessage}
+    <StageMessage text={$stageMessage.text} />
+{/if}
+
 <div class="main" bind:offsetWidth={width} bind:offsetHeight={height}>
     <div class="slide">
         {#if $stageLayout}
@@ -55,7 +64,7 @@
             <!-- dynamicResolution={show.settings.autoStretch !== false} -->
             {#key resizeKey}
                 <Zoomed show={$stageLayout} background={$stageLayout?.settings?.color || "#000000"} style={getStyleResolution(resolution, width, height)} dynamicResolution disableStyle>
-                    {#each Object.entries($stageLayout.items) as [id, item]}
+                    {#each stageItems as [id, item]}
                         {#if (item.type || item.enabled !== false) && shouldItemBeShown(item, item.type === "slide_text" ? getSlideTextItems($stageLayout, item, $output) : [], { type: "stage" }, conditionsUpdater)}
                             {#key $stageLayout}
                                 <Stagebox stageLayout={$stageLayout} {id} item={clone(item)} />
@@ -68,12 +77,21 @@
         {/if}
     </div>
 </div>
+</div>
 
 <style>
-    .main {
+    .column {
+        container-type: size;
         display: flex;
         flex-direction: column;
         height: 100%;
+    }
+
+    .main {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
         background: var(--primary-darkest);
         /* background: black; */
     }

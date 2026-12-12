@@ -6,9 +6,11 @@
     import Media from "./tools/Media.svelte"
     import Metadata from "./tools/Metadata.svelte"
     import SlideGroups from "./tools/SlideGroups.svelte"
+    import Stanzas from "./tools/Stanzas.svelte"
 
     const tabs: TabsObj = {
         groups: { name: "tools.groups", icon: "groups" },
+        stanzas: { name: "link.stanzas", icon: "stage" },
         metadata: { name: "tools.metadata", icon: "info" },
         media: { name: "tools.media", icon: "media", remove: true }
     }
@@ -50,6 +52,8 @@
         {#if currentShow}
             {#if active === "groups"}
                 <SlideGroups />
+            {:else if active === "stanzas"}
+                <Stanzas />
             {:else if active === "media"}
                 <div class="content">
                     <Media />

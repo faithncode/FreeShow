@@ -9,7 +9,7 @@ import { getLikelyPosition } from "../edit/scripts/autoPosition"
 import { updateSortedStageItems } from "../edit/scripts/itemHelpers"
 import { getItemText } from "../edit/scripts/textStyle"
 import { getActiveOutputs } from "../helpers/output"
-import { getLayoutRef } from "../helpers/show"
+import { getSongRefs } from "./stanzaRefs"
 import { STAGE } from "./../../../types/Channels"
 import { activeStage, allOutputs, connections, outputs, outputSlideCache, showsCache, stageShows, timers, variables } from "./../../stores"
 
@@ -152,7 +152,7 @@ export function getSlideTextItems(stageLayout: StageLayout, item: StageItem, _up
     const stageMainOutputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
     const currentOutput = outputStores[stageMainOutputId] || {}
     const currentSlide = currentOutput.out?.slide || (slideOffset !== 0 ? get(outputSlideCache)[stageMainOutputId] || null : null)
-    const showRef = currentSlide ? getLayoutRef(currentSlide.id) : []
+    const showRef = currentSlide ? getSongRefs(currentSlide.id, currentSlide.layout) : []
 
     const slideIndex = currentSlide && currentSlide.index !== undefined && currentSlide.id !== "temp" ? currentSlide.index : null
     const customOffset = getStageTextLayoutOffset(showRef, slideOffset, slideIndex)

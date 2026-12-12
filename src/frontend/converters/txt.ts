@@ -1,6 +1,7 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Chords, Item, Show, Slide, SlideData } from "../../types/Show"
+import { getKeyType, getLabelLine, getStanzaInfos } from "../../common/stanza"
 import { ShowObj } from "../classes/Show"
 import { getItemText, getSlideText } from "../components/edit/scripts/textStyle"
 import { clone } from "../components/helpers/array"
@@ -62,7 +63,7 @@ export function convertText({ name = "", origin = "", category = null, text, noF
     }
 
     // preprocess chord lines before splitting into sections
-    const allLines = text.split("\n")
+    const allLines = separateLabels(text.split("\n"))
     const processedLines = preprocessLines(allLines)
     const processedText = processedLines.join("\n")
 
@@ -170,6 +171,17 @@ export function convertText({ name = "", origin = "", category = null, text, noF
         sections = cleanedSections
     }
 
+    // a label with an empty line below belongs to the text after it
+    for (let i = 0; i < sections.length - 1; i++) {
+        const label = sections[i].trim()
+        if (label.includes("\n") || !getLabelLine(label) || hasLabel(sections[i + 1])) continue
+
+        sections.splice(i, 2, `${label}\n${sections[i + 1]}`)
+        const hotkeys = [...sectionHotkeyMap.entries()]
+        sectionHotkeyMap.clear()
+        hotkeys.reverse().forEach(([index, key]) => sectionHotkeyMap.set(index > i ? index - 1 : index, key))
+    }
+
     const autoGroups: boolean = get(special).autoGroups !== false
     // find chorus phrase
     const patterns = findPatterns(sections, autoGroups)
@@ -178,7 +190,11 @@ export function convertText({ name = "", origin = "", category = null, text, noF
     // Attach explicit hotkeys to labeled items (before checkRepeats so repeats inherit the hotkey)
     labeled = labeled.map((item, i) => {
         const hotkey = sectionHotkeyMap.get(i)
-        return hotkey ? { ...item, hotkey } : item
+        if (!hotkey) return item
+
+        // without a label the hotkey tells what it is: <a> is the chorus
+        const type = hasLabel(item.text) ? "" : getKeyType(hotkey)
+        return { ...item, type: type || item.type, hotkey }
     })
     labeled = checkRepeats(labeled)
 
@@ -369,6 +385,39 @@ function isChordLine(line: string): boolean {
     return nonChordChars / nonWhitespace.length <= 0.2
 }
 
+const hasLabel = (section: string) => {
+    const firstLine = section.trim().split("\n")[0] || ""
+    return !!getLabelLine(firstLine) || !!findGroupMatch(firstLine) || isHeaderLine(firstLine, true)
+}
+
+// makes [Label] of lines with only a label, and puts its <hotkey> above it: "Chorus <a>", "(Intro)"
+function separateLabels(lines: string[]): string[] {
+    const output: string[] = []
+    for (let i = 0; i < lines.length; i++) {
+        const after = lines[i].match(/^\s*(.*\S)\s*<([a-zA-Z])>\s*:?\s*$/)
+        const before = lines[i].match(/^\s*<([a-zA-Z])>\s*(\S.*)$/)
+        const tag = after ? { text: after[1], key: after[2] } : before ? { text: before[2], key: before[1] } : null
+        const text = tag ? tag.text : lines[i]
+        const label = getLabelLine(text) || (tag && hasLabel(text) ? text.replace(/[\[\]:]/g, "").trim() : "")
+        if (!label) {
+            output.push(lines[i])
+            continue
+        }
+
+        // the hotkey can also be on the line below
+        const below = tag ? null : lines[i + 1]?.trim().match(/^<([a-zA-Z])>$/)
+        if (below) i++
+        const hotkey = tag?.key || below?.[1]
+
+        // one that is already above stays with the label
+        const isTagged = /^<[a-zA-Z]>$/.test(output[output.length - 1]?.trim() || "")
+        if (output.length && !isTagged) output.push("")
+        if (hotkey) output.push(`<${hotkey}>`)
+        output.push(`[${label}]`)
+    }
+    return output
+}
+
 function preprocessLines(lines: string[]): string[] {
     const output: string[] = []
     let i = 0
@@ -485,34 +534,23 @@ function createSlides(labeled: { type: string; text: string; hotkey?: string }[]
 
     // Apply slide shortcuts:
     //   - Explicit <letter> tags are ALWAYS applied regardless of the auto-assign toggle
-    //   - Sequential auto-assign (qwerty…) fills remaining slots only when the toggle is on
-    {
-        const usedKeys = new Set<string>(slideHotkeyMap.values())
-        const availableKeys = "qwertyuiopasdfghjklzxcvbnm".split("").filter((k) => !usedKeys.has(k))
-        let autoIndex = 0
-        const assignedIds = new Set<string>()
+    //   - The rest have the key of their label when the toggle is on (A chorus, S intro, B bridge, Q W E.. verses)
+    layouts.forEach((layout) => {
+        const key = slideHotkeyMap.get(layout.id)
+        if (key) layout.actions = { ...(layout.actions || {}), slide_shortcut: { key } }
+    })
 
-        for (const layout of layouts) {
-            const slide = slides[layout.id]
-            if (!slide || slide.group === null) continue // skip children
-
-            const explicitKey = slideHotkeyMap.get(layout.id)
-            if (explicitKey) {
-                // Always apply explicit hotkeys
-                layout.actions = { ...(layout.actions || {}), slide_shortcut: { key: explicitKey } }
-                assignedIds.add(layout.id)
-            } else if (autoAssignShortcuts && !assignedIds.has(layout.id)) {
-                // Auto-fill remaining parent slides with sequential keys
-                if (autoIndex < availableKeys.length) {
-                    const key = availableKeys[autoIndex++]
-                    layout.actions = { ...(layout.actions || {}), slide_shortcut: { key } }
-                    assignedIds.add(layout.id)
-                }
-            }
-        }
+    // the same text is one slide, so this has to be done first
+    const unique = removeSlideDuplicates(slides, layouts)
+    if (autoAssignShortcuts) {
+        const refs = unique.layouts.map((data, layoutIndex) => ({ id: data.id, layoutIndex, data }))
+        getStanzaInfos(refs, unique.slides).forEach(({ id, key }) => {
+            const layout = unique.layouts.find((a) => a.id === id)
+            if (layout && key && !layout.actions?.slide_shortcut) layout.actions = { ...(layout.actions || {}), slide_shortcut: { key } }
+        })
     }
 
-    return removeSlideDuplicates(slides, layouts)
+    return unique
 
     function convertLabeledSlides(a: { type: string; text: string }): void {
         const trimmed = a.text.trim().toLowerCase()
@@ -535,7 +573,8 @@ function createSlides(labeled: { type: string; text: string; hotkey?: string }[]
         // if (stored[a.type]) id = stored[a.type].find((b) => b.text === text)?.id
 
         const firstLine = a.text.trim().split("\n")[0]?.trim() || ""
-        const hasTextGroup: boolean = isHeaderLine(firstLine, true)
+        // a hotkey starts a new group as well, it's not more of the one before
+        const hasTextGroup: boolean = isHeaderLine(firstLine, true) || !!(a as any).hotkey
 
         if (id) {
             if (activeGroup && !hasTextGroup) return

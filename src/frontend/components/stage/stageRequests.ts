@@ -1,13 +1,16 @@
 import { get } from "svelte/store"
 import { OUTPUT, STAGE } from "../../../types/Channels"
-import { activeShow, outputs, stageContext, stagePeekStanza } from "../../stores"
+import { activeShow, outputs, special, stageContext, stagePeekStanza } from "../../stores"
+import { toLinked } from "../../link/linkStore"
 import { send } from "../../utils/request"
 import { getActiveOutputs } from "../helpers/output"
 import { _show } from "../helpers/shows"
+import { getSongRefs } from "./stanzaRefs"
 import { createStageRequests, type LiveStanza } from "./stageRequest"
+import { getIdleSeconds } from "./stanzaPress"
 
 // the slide currently on the main screen
-function getLiveSlide() {
+export function getLiveSlide() {
     const allOutputs = get(outputs)
     // getActiveOutputs creates a default output if there are none yet
     if (!Object.keys(allOutputs).length) return null
@@ -16,19 +19,13 @@ function getLiveSlide() {
     return slide?.id ? slide : null
 }
 
-const getRefs = (showId: string, layout?: string): any[] =>
-    showId === "temp"
-        ? []
-        : _show(showId)
-              .layouts(layout ? [layout] : "active")
-              .ref()?.[0] || []
 
 // the stanza currently on the main screen
 function getLiveStanza(): LiveStanza {
     const slide = getLiveSlide()
     if (!slide) return null
 
-    const refs = getRefs(slide.id, slide.layout)
+    const refs = getSongRefs(slide.id, slide.layout)
     const ref = refs[slide.index ?? -1]
     return { showId: slide.id, groupId: (ref?.type === "child" ? ref.parent?.id : ref?.id) || null, index: slide.index ?? -1, refs }
 }
@@ -65,12 +62,13 @@ function getContextStanza(): LiveStanza {
     updateContext()
     const context = get(stageContext)
     if (!context) return null
-    return { showId: context.id, groupId: null, index: -1, refs: getRefs(context.id, context.layout) }
+    return { showId: context.id, groupId: null, index: -1, refs: getSongRefs(context.id, context.layout) }
 }
 
 export const stageRequests = createStageRequests({
     getLive: getLiveStanza,
     getContext: getContextStanza,
+    getIdleMs: () => getIdleSeconds(get(special)) * 1000,
     publish: (request) => {
         stagePeekStanza.set(request)
         send(STAGE, ["PEEK_STANZA"], request)
@@ -82,6 +80,16 @@ export const stageRequests = createStageRequests({
 export function getStageSong(): string {
     updateContext()
     return get(stageContext)?.id || ""
+}
+
+// singer controls: these also reach a linked computer, so both stages show the same
+export function stageNext(fromLinked = false) {
+    if (!fromLinked) toLinked("SINGER", { action: "next", showId: getStageSong() })
+    stageRequests.next()
+}
+export function stageSync(fromLinked = false) {
+    if (!fromLinked) toLinked("SINGER", { action: "sync", showId: getStageSong() })
+    stageRequests.sync()
 }
 
 // called on startup: subscribing while the modules are still loading stops the app from opening

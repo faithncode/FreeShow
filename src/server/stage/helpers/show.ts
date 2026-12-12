@@ -1,12 +1,13 @@
 import { get } from "svelte/store"
 import type { Show, Shows } from "../../../types/Show"
+import { joinStanzas } from "../../../common/stanza"
 import { getLayoutRef as getRef } from "../../common/util/show"
 import { awaitRequest } from "../util/socket"
 import { showsCache } from "../util/stores"
 
 export function getLayoutRef(showId: string, layoutId: string = "", _updater?: Shows | Show) {
     let currentShow = (_updater && typeof _updater === "object" ? (_updater as any)[showId] || _updater : null) || get(showsCache)[showId]
-    return getRef(currentShow, layoutId)
+    return joinStanzas(getRef(currentShow, layoutId), currentShow?.slides)
 }
 
 let cached: { [key: string]: string } = {}

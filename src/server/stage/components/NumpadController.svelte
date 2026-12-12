@@ -1,13 +1,13 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import type { LayoutRef, Line } from "../../../types/Show"
+    import { findStanzaByKey, getStanzaInfos, VERSE_KEYS } from "../../../common/stanza"
     import { getLayoutRef } from "../helpers/show"
     import { send } from "../util/socket"
     import { output, showsCache, showStanzaMenu, stageContext } from "../util/stores"
 
     // ── Constants ─────────────────────────────────────────────────────────────
     // Verse hotkeys: 1-12 -> Q, W, E, R, T, Y, U, I, O, P, [, ]
-    const VERSE_KEYS = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"]
     const PEEK_DURATION_MS = 7000
     const MENU_AUTO_CLOSE_S = 12
 
@@ -23,6 +23,7 @@
         isSeen: boolean
     }
 
+    const TYPE_COLORS = { chorus: "#FFB400", intro: "#5B9BD5", bridge: "#B07FD4", verse: "#94A3B8" }
     const HOTKEY_META: Record<string, { label: string; type: "chorus" | "intro" | "bridge" | "verse"; color: string }> = {
         a: { label: "CHORUS", type: "chorus", color: "#FFB400" },
         s: { label: "INTRO", type: "intro", color: "#5B9BD5" },
@@ -97,50 +98,19 @@
             groupRefsMap.get(gId)!.push(ref)
         })
 
-        let verseCount = 0
+        const infos = new Map(getStanzaInfos(refs, show.slides).map((info) => [info.id, info]))
         const result: StanzaInfo[] = []
 
         groupOrder.forEach((gId) => {
             const gRefs = groupRefsMap.get(gId) || []
             const firstRef = gRefs[0]
-            const slide = show.slides[gId]
-            if (!slide) return
+            const info = infos.get(gId)
+            if (!info) return
 
-            const rawName = (slide.group || "").trim()
-            const lowerName = rawName.toLowerCase()
-
-            let explicitKey: string | null = null
-            for (const r of gRefs) {
-                const k = r.data?.actions?.slide_shortcut?.key || slide.actions?.slide_shortcut?.key
-                if (k) { explicitKey = k.toLowerCase(); break }
-            }
-
-            let hotkey = explicitKey || ""
-            let label = rawName || "Stanza"
-            let type: "chorus" | "intro" | "bridge" | "verse" = "verse"
-
-            if (lowerName.startsWith("chorus") || lowerName === "c" || explicitKey === "a" || lowerName.includes("pallavi")) {
-                hotkey = hotkey || "a"; label = "CHORUS"; type = "chorus"
-            } else if (lowerName.startsWith("intro") || lowerName === "i" || explicitKey === "s") {
-                hotkey = hotkey || "s"; label = "INTRO"; type = "intro"
-            } else if (lowerName.startsWith("bridge") || lowerName === "b" || explicitKey === "b" || lowerName.includes("anupallavi")) {
-                hotkey = hotkey || "b"; label = "BRIDGE"; type = "bridge"
-            } else {
-                type = "verse"
-                const match = lowerName.match(/(?:verse|stanza|saranam|charanam)\s*(\d+)/i)
-                if (match) {
-                    const num = parseInt(match[1])
-                    label = `Verse ${num}`
-                    hotkey = hotkey || VERSE_KEYS[num - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-                } else {
-                    verseCount++
-                    label = `Verse ${verseCount}`
-                    hotkey = hotkey || VERSE_KEYS[verseCount - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-                }
-            }
-
-            const meta = HOTKEY_META[hotkey.toLowerCase()]
-            const badgeColor = meta ? meta.color : "#94A3B8"
+            const label = info.type === "verse" || info.type === "other" ? info.label : info.label.toUpperCase()
+            const hotkey = info.key
+            const type = info.type === "other" ? "verse" : info.type
+            const badgeColor = TYPE_COLORS[type]
 
             const allLines: string[] = []
             gRefs.forEach((r) => {
@@ -172,16 +142,17 @@
     }
 
     function getStanzaByHotkey(key: string): StanzaInfo | undefined {
-        return stanzas.find((s) => s.hotkey === key)
+        const id = findStanzaByKey(getStanzaInfos(showRef, $showsCache[currentSlide?.id || ""]?.slides), key)?.id
+        return stanzas.find((s) => s.groupId === id)
     }
 
     function verseKey(n: number): string {
         return VERSE_KEYS[n - 1] || ""
     }
 
-    $: chorusStanza = getStanzaByHotkey("a")
-    $: introStanza = getStanzaByHotkey("s")
-    $: bridgeStanza = getStanzaByHotkey("b")
+    $: chorusStanza = stanzas && getStanzaByHotkey("a")
+    $: introStanza = stanzas && getStanzaByHotkey("s")
+    $: bridgeStanza = stanzas && getStanzaByHotkey("b")
 
     // ── Peeking ───────────────────────────────────────────────────────────────
     let lastPeekedKey = ""
@@ -194,7 +165,7 @@
             try { navigator.vibrate(30) } catch (e) {}
         }
 
-        const stanza = stanzas.find((s) => s.hotkey === key)
+        const stanza = getStanzaByHotkey(key)
         lastPeekedKey = key
         peekRemainingSec = Math.round(PEEK_DURATION_MS / 1000)
 

@@ -1,0 +1,344 @@
+<script lang="ts">
+    import { filterLines, getStanzaId, getStanzaRefs, STANZA_LANGUAGES, type StanzaLanguage } from "../../../../common/stanza"
+    import type { Show } from "../../../../types/Show"
+    import { activeShow, dictionary, outLocked, outputs, showsCache, showStanzaMenu, special, stageContext, stagePeekStanza } from "../../../stores"
+    import { getStanzaShortcutKey, peekStanzaAction, selectSlideByIndex, toggleStageMenuAction } from "../../actions/apiHelper"
+    import { translateText } from "../../../utils/language"
+    import { getStanzaLabel, setStanzaView } from "../../../link/link"
+    import Icon from "../../helpers/Icon.svelte"
+    import T from "../../helpers/T.svelte"
+    import MaterialButton from "../../inputs/MaterialButton.svelte"
+    import StanzaPressSettings from "../../settings/tabs/StanzaPressSettings.svelte"
+    import StanzaTextSettings from "../../settings/tabs/StanzaTextSettings.svelte"
+    import { getLiveSlide, stageNext, stageSync } from "../../stage/stageRequests"
+    import { getPressSettings } from "../../stage/stanzaPress"
+    import { getSongRefs } from "../../stage/stanzaRefs"
+
+    // The phone stanza controller (/stanza) inside the app: for the song on the main screen, otherwise the one that is open
+
+    // shown instead of the slides, for the one standing by at the stage computer
+    export let large = false
+
+    type Stanza = { groupId: string; ids: string[]; index: number; key: string; name: string; color: string; lines: string[]; isCurrent: boolean }
+
+    $: live = getSlide($outputs)
+    $: liveSong = live && live.id !== "temp" ? { id: live.id, layout: live.layout } : $stageContext
+    // another song that is opened can be started from here
+    $: opened = large && $activeShow && ($activeShow.type || "show") === "show" && $activeShow.id !== liveSong?.id ? { id: $activeShow.id, layout: undefined } : null
+    $: song = opened || liveSong
+    $: show = song ? $showsCache[song.id] : null
+    $: layout = song?.layout && show?.layouts?.[song.layout] ? song.layout : show?.settings?.activeLayout || ""
+    $: stanzas = show && song ? getStanzas(song.id, show, layout, live?.id === song.id ? live?.index : undefined) : []
+
+    $: request = $stagePeekStanza && $stagePeekStanza.showId === song?.id ? $stagePeekStanza : null
+
+    const getSlide = (_updater: any) => getLiveSlide()
+
+    function getStanzas(showId: string, currentShow: Show, layoutId: string, liveIndex: number | undefined): Stanza[] {
+        const refs = getSongRefs(showId, layoutId)
+        const liveGroup = liveIndex === undefined ? "" : getStanzaId(refs[liveIndex])
+
+        const list: Stanza[] = []
+        new Set(refs.map(getStanzaId)).forEach((groupId) => {
+            const slides = getStanzaRefs(refs, groupId!).filter((ref) => !ref.data?.disabled)
+            if (!slides.length || !currentShow.slides[groupId!]) return
+
+            const lines = slides
+                .flatMap((ref) => currentShow.slides[ref.id]?.items || [])
+                .filter((item) => (item.type || "text") === "text")
+                .flatMap((item) => item.lines || [])
+                .flatMap((line) => (line.text || []).map((a) => a.value || "").join("").split("\n"))
+                .map((line) => line.trim())
+                .filter(Boolean)
+
+            // a stanza that is there twice (like a copied chorus) has one button
+            const same = lines.length ? list.find((a) => a.lines.join("\n").toLowerCase() === lines.join("\n").toLowerCase()) : undefined
+            if (same) {
+                same.ids.push(groupId!)
+                if (groupId === liveGroup) same.isCurrent = true
+                return
+            }
+
+            const index = slides[0].layoutIndex
+            list.push({ groupId: groupId!, ids: [groupId!], index, key: getStanzaShortcutKey(showId, refs, index), name: getStanzaLabel(showId, refs, index), color: currentShow.slides[groupId!].color || "", lines, isCurrent: groupId === liveGroup })
+        })
+        return list
+    }
+
+    // same as on the phones (/stanza)
+    $: language = ($special.stanzaLanguage || "original") as StanzaLanguage
+    function getText(stanza: Stanza, lang: StanzaLanguage) {
+        const lines = filterLines(stanza.lines, lang)
+        // all of it in one button, only the start in the small list
+        return large ? lines : lines.slice(0, 2)
+    }
+
+    const requestState = (stanza: Stanza, current: typeof request) => (current && stanza.ids.includes(current.groupId) && current.state !== "synced" ? current.state : "")
+
+    $: isOff = getPressSettings($special, "app").first === "off"
+    let optionsOpen = false
+
+    function requestStanza(stanza: Stanza) {
+        if (isOff) return
+        // only the song on the screen can be requested
+        if (opened) return showStanza(stanza)
+        peekStanzaAction({ groupId: stanza.groupId, layoutIndex: stanza.index, key: stanza.key }, "app")
+    }
+
+    function showStanza(stanza: Stanza) {
+        if (song && !$outLocked) selectSlideByIndex({ showId: song.id, layoutId: layout, index: stanza.index })
+    }
+</script>
+
+{#if large}
+    <div class="header">
+        <b class="title">{show?.name || ""}</b>
+        {#if isOff}
+            <span class="info"><T id="stanza_press.is_off" /></span>
+        {:else if opened}
+            <span class="info"><T id="link.start_song" /></span>
+        {/if}
+
+        <div class="languages">
+            {#each STANZA_LANGUAGES as { id, label }}
+                <button class:active={language === id} on:click={() => special.update((a) => ({ ...a, stanzaLanguage: id }))}>
+                    {#if id === "original"}<T id="stage.filter_both" />{:else}{label}{/if}
+                </button>
+            {/each}
+        </div>
+        <MaterialButton icon="options" title="stanza_text.options" isActive={optionsOpen} on:click={() => (optionsOpen = !optionsOpen)} />
+    </div>
+
+    {#if optionsOpen}
+        <div class="options">
+            <StanzaTextSettings title={false} />
+            <p class="optionTitle"><T id="stanza_press.source_app" /></p>
+            <StanzaPressSettings only="app" />
+        </div>
+    {/if}
+{/if}
+
+<div class="stanzas" class:large>
+    {#if stanzas.length}
+        {#if !large}<p class="song">{show?.name || ""}</p>{/if}
+        {#each stanzas as stanza (stanza.groupId)}
+            {@const state = requestState(stanza, request)}
+            <div class="stanza" class:current={stanza.isCurrent} class:requested={!!state}>
+                <button class="request" class:isOff data-title={translateText(isOff ? "stanza_press.is_off" : "link.request", $dictionary)} on:click={() => requestStanza(stanza)}>
+                    <span class="key" style={stanza.color ? `border-color: ${stanza.color};` : ""}>{stanza.key.toUpperCase()}</span>
+                    <span class="text">
+                        <span class="name">
+                            {stanza.name}
+                            {#if stanza.isCurrent}<b class="state">· <T id="link.state_main" /></b>{/if}
+                            {#if state === "queued"}<b class="state next">· <T id="link.state_queued" /></b>{/if}
+                            {#if state === "live"}<b class="state next">· <T id="link.state_stage" /></b>{/if}
+                        </span>
+                        {#each getText(stanza, language) as line}
+                            <span class="line">{line}</span>
+                        {/each}
+                    </span>
+                </button>
+                <MaterialButton style="padding: 8px;" title="link.show_now" disabled={$outLocked} on:click={() => showStanza(stanza)}>
+                    <Icon id="play" white={!stanza.isCurrent} />
+                </MaterialButton>
+            </div>
+        {/each}
+    {:else}
+        <p class="empty"><T id="link.no_song" /></p>
+    {/if}
+</div>
+
+<div class="controls">
+    <MaterialButton style="flex: 1;" icon="previous" title="link.sync" on:click={() => stageSync()} />
+    <MaterialButton style="flex: 1;" icon="list" title="link.guide" isActive={$showStanzaMenu} on:click={() => toggleStageMenuAction()} />
+    <MaterialButton style="flex: 1;" icon="next" title="link.next" on:click={() => stageNext()} />
+    {#if large}
+        <!-- same corner as the button that opens this -->
+        <MaterialButton style="border-inline-start: 1px solid var(--primary-lighter);" title="link.show_slides" on:click={() => setStanzaView(false)}>
+            <Icon id="slide" white />
+            <T id="link.slides" />
+        </MaterialButton>
+    {/if}
+</div>
+
+<style>
+    .stanzas {
+        flex: 1;
+        overflow: hidden auto;
+        padding: 5px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-inline-start: 12px;
+        background-color: var(--primary-darkest);
+    }
+    .info {
+        font-size: 0.8em;
+        opacity: 0.7;
+    }
+
+    .large {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        align-content: start;
+        /* never cut off, it scrolls instead */
+        grid-auto-rows: max-content;
+        gap: 10px;
+        padding: 10px;
+    }
+    .large .request {
+        align-items: flex-start;
+        min-height: 110px;
+        padding: 12px;
+    }
+    .large .key {
+        min-width: 44px;
+        padding: 6px;
+        font-size: 1.3em;
+    }
+    .large .name {
+        font-size: 0.8em;
+    }
+    .large .line {
+        font-size: 1.05em;
+        line-height: 1.4;
+        /* the whole text is always shown */
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .request.isOff {
+        cursor: default;
+    }
+
+    .title {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .languages {
+        display: flex;
+        flex-shrink: 0;
+        margin-inline-start: auto;
+        border: 1px solid var(--primary-lighter);
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .languages button {
+        padding: 5px 12px;
+        background: none;
+        border: none;
+        color: var(--text);
+        font: inherit;
+        font-size: 0.85em;
+        cursor: pointer;
+    }
+    .languages button:hover {
+        background-color: var(--hover);
+    }
+    .languages button.active {
+        background-color: var(--secondary);
+        color: var(--secondary-text);
+    }
+
+    .options {
+        flex-shrink: 0;
+        max-height: 50%;
+        overflow-y: auto;
+        padding: 10px 12px;
+        background-color: var(--primary-darkest);
+        border-top: 1px solid var(--primary-lighter);
+    }
+    .optionTitle {
+        font-size: 0.8em;
+        font-weight: bold;
+        padding-bottom: 5px;
+    }
+    .state {
+        color: var(--secondary);
+    }
+    .state.next {
+        color: #ffd700;
+    }
+
+    .song,
+    .empty {
+        padding: 5px;
+        font-size: 0.8em;
+        opacity: 0.7;
+        white-space: normal;
+    }
+
+    .stanza {
+        display: flex;
+        align-items: stretch;
+        flex-shrink: 0;
+        background-color: var(--primary-darker);
+        border: 2px solid transparent;
+        border-radius: 6px;
+        overflow: hidden;
+    }
+    .stanza.current {
+        border-color: var(--secondary);
+    }
+    .stanza.requested {
+        border-color: #ffd700;
+    }
+
+    .request {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 8px;
+        background: none;
+        border: none;
+        color: var(--text);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+    .request:hover {
+        background-color: var(--hover);
+    }
+
+    .key {
+        flex-shrink: 0;
+        min-width: 30px;
+        padding: 3px 5px;
+        text-align: center;
+        font-weight: bold;
+        border: 2px solid var(--primary-lighter);
+        border-radius: 5px;
+    }
+
+    .text {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .name {
+        font-size: 0.7em;
+        opacity: 0.7;
+    }
+    .name,
+    .line {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .line {
+        font-size: 0.85em;
+    }
+
+    .controls {
+        display: flex;
+        border-top: 1px solid var(--primary-lighter);
+    }
+</style>

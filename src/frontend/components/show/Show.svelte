@@ -1,5 +1,6 @@
 <script lang="ts">
     import { activeProject, activeShow, autoOpenedTimeline, outLocked, projects, resized, showsCache, special, templateApplied } from "../../stores"
+    import { isStanzaView } from "../../link/link"
     import { DEFAULT_WIDTH } from "../../utils/common"
     import Capture from "../drawer/live/Capture.svelte"
     import NdiStream from "../drawer/live/NDIStream.svelte"
@@ -22,8 +23,11 @@
     import Section from "./Section.svelte"
     import ShowNotes from "./ShowNotes.svelte"
     import Slides from "./Slides.svelte"
+    import Stanzas from "./tools/Stanzas.svelte"
 
     $: show = $activeShow
+
+    $: stanzaView = isStanzaView($special) && (!show || (show.type || "show") === "show")
 
     // check for timer & create global
     $: if (show?.id) createGlobalTimerFromLocalTimer(show?.id)
@@ -62,7 +66,9 @@
 
 <div class="double">
     <div id="showArea" class="main" class:highlight={$templateApplied}>
-        {#if show}
+        {#if stanzaView}
+            <Stanzas large />
+        {:else if show}
             {#if show.type === "video" || show.type === "image" || show.type === "player"}
                 <MediaPreview />
             {:else if show.type === "audio"}
@@ -130,7 +136,7 @@
         {/if}
     </div>
 
-    {#if show && (show.type || "show") === "show"}
+    {#if show && !stanzaView && (show.type || "show") === "show"}
         <ShowNotes />
 
         <!-- || $showsCache[show.id || ""]?.layouts[$showsCache[show.id || ""]?.settings?.activeLayout || ""]?.timeline?.actions?.length -->

@@ -1,6 +1,8 @@
 <script lang="ts">
     import { onDestroy, setContext } from "svelte"
-    import { activePage, activeStage, allOutputs, currentOutputSettings, outputs, settingsTab, showStanzaMenu, stageShows, toggleOutputEnabled } from "../../stores"
+    import { activePage, activeStage, allOutputs, currentOutputSettings, outputs, settingsTab, showStanzaMenu, stageMessage, stageShows, toggleOutputEnabled } from "../../stores"
+    import StageMessage from "../../../common/StageMessage.svelte"
+    import { applyStageText } from "../../../common/stanza"
     import { getAccess } from "../../utils/profile"
     import ItemAddMenu from "../edit/ItemAddMenu.svelte"
     import { getSortedStageItems, shouldItemBeShown } from "../edit/scripts/itemHelpers"
@@ -115,7 +117,8 @@
     $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
     $: backgroundColor = currentOutput.transparent ? "transparent" : layout.settings?.color || "#000000"
 
-    $: stageItems = getSortedStageItems(stageLayoutId, $stageShows)
+    // shown as it is in the editor, so the boxes can still be changed
+    $: stageItems = edit && !readOnly ? getSortedStageItems(stageLayoutId, $stageShows) : getSortedStageItems(stageLayoutId, $stageShows).map((item) => applyStageText(item, layout?.settings))
 
     $: stageLineFilter = (() => {
         if (!stageItems) return "both"
@@ -150,6 +153,11 @@
         }, 100)
     }
 </script>
+
+<div class="stageColumn">
+{#if !edit && $stageMessage}
+    <StageMessage text={$stageMessage.text} />
+{/if}
 
 <div class="stageArea" class:guide-open={!edit && $showStanzaMenu}>
     <!-- <Main slide={stageShowId ? show : null} let:width let:height let:resolution> -->
@@ -212,11 +220,21 @@
         <ItemAddMenu {isLocked} />
     {/if}
 </div>
+</div>
 
 <style>
-    .stageArea {
+    .stageColumn {
+        container-type: size;
         width: 100%;
         height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .stageArea {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
         display: flex;
         flex-direction: row;
         position: relative;

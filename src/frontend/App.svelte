@@ -16,6 +16,7 @@
     import Recorder from "./components/main/Recorder.svelte"
     import StatusIndicator from "./components/main/StatusIndicator.svelte"
     import Toast from "./components/main/Toast.svelte"
+    import LinkAlert from "./link/LinkAlert.svelte"
     import SingerAlert from "./components/main/SingerAlert.svelte"
     import TooltipManager from "./components/main/TooltipManager.svelte"
     import QuickSearch from "./components/quicksearch/QuickSearch.svelte"
@@ -89,6 +90,7 @@
             <QuickSearch />
             <Toast />
             <SingerAlert />
+            <LinkAlert />
             <StatusIndicator />
             <Recorder />
             <Guide />

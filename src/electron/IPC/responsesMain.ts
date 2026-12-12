@@ -20,13 +20,15 @@ import { CaptureHelper } from "../capture/CaptureHelper"
 import { canSync, getSyncTeams, hasTeamData, markAsNewSync, restoreCloudBackup, syncData } from "../cloud/syncManager"
 import { ChurchAppsChat } from "../contentProviders/churchApps/ChurchAppsChat"
 import { ContentProviderRegistry } from "../contentProviders/ContentProviderRegistry"
-import { deleteBackup, getBackups, restoreFiles } from "../data/backup"
+import { deleteBackup, getBackups, restoreFiles, startBackup } from "../data/backup"
 import { getLocalIPs } from "../data/bonjour"
 import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../data/downloadMedia"
 import { importShow } from "../data/import"
 import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
+import { saveLinkSettings, sendLink, startLink, stopLink } from "../link/link"
+import { readLinkShows, removeLinkShows, writeLinkShows } from "../link/linkFiles"
 import { OutputHelper } from "../output/OutputHelper"
 import { pptToPdf } from "../output/ppt/pptToPdf"
 import { getPresentationApplications, presentationControl, startSlideshow } from "../output/ppt/presentation"
@@ -198,6 +200,18 @@ export const mainResponses: MainResponses = {
     [Main.RESTORE_CLOUD_BACKUP]: (data) => restoreCloudBackup(data),
     [Main.GET_CONVERSATION_ID]: (data) => getConversationId(data.teamId),
     [Main.SEND_SOCKET_MESSAGE]: (data) => sendSocketMessage(data),
+    // LINK
+    [Main.LINK_START]: (data) => startLink(data),
+    [Main.LINK_STOP]: () => stopLink(),
+    [Main.LINK_SEND]: (data) => sendLink(data),
+    [Main.LINK_SAVE]: (data) => saveLinkSettings(data),
+    [Main.LINK_READ_SHOWS]: (data) => readLinkShows(data),
+    [Main.LINK_WRITE_SHOWS]: (data) => writeLinkShows(data),
+    [Main.LINK_REMOVE_SHOWS]: (data) => void removeLinkShows(data),
+    [Main.LINK_BACKUP]: async () => {
+        await startBackup({ customTriggers: { backup: true, isAutoBackup: true } })
+        return true
+    },
     // Provider-based routing
     [Main.PROVIDER_LOAD_SERVICES]: async (data) => {
         if (data.cloudOnly) markAsNewSync()

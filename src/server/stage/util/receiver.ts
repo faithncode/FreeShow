@@ -3,7 +3,7 @@ import type { Show } from "../../../types/Show"
 import type { StageLayout } from "../../../types/Stage"
 import { lastAttemptedLayoutId, lastAttemptedPassword, openLayout, setError, translate } from "./helpers"
 import { send } from "./socket"
-import { _, _get, _set, _update, activeTimers, events, metronome, metronomeTimer, outputSlideCache, peekStanza, progressData, stageContext, showStanzaMenu, stream, timeFormat, timers, variables } from "./stores"
+import { _, _get, _set, _update, activeTimers, events, metronome, metronomeTimer, outputSlideCache, peekStanza, pressOff, progressData, stageContext, stageMessage, showStanzaMenu, stream, timeFormat, timers, variables } from "./stores"
 
 export type ReceiverKey = keyof typeof receiver
 export const receiver = {
@@ -92,11 +92,13 @@ export const receiver = {
     METRONOME_TIMER: (data: any) => metronomeTimer.set(data),
     REQUEST_PROGRESS: (data: any) => progressData.set(data),
     PEEK_STANZA: (data: any) => peekStanza.set(data),
+    PRESS_OFF: (data: any) => pressOff.set(data),
     STAGE_CONTEXT: (data: any) => {
         stageContext.set(data)
         // the song is needed even when nothing is live
         if (data?.id && !_get("showsCache")?.[data.id]) send("SHOW_DATA", { id: data.id })
     },
+    STAGE_MESSAGE: (data: any) => stageMessage.set(data),
     MENU_TOGGLE: (data: any) => showStanzaMenu.update((v) => (typeof data?.open === "boolean" ? data.open : !v)),
     DATA: (data: any) => {
         if (data.timeFormat) timeFormat.set(data.timeFormat)

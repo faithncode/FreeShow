@@ -27,6 +27,8 @@ export interface StageLayout {
         labels?: boolean
         labelColor?: string
         showLabelIfEmptySlide?: boolean
+        wholeStanza?: boolean // show whole stanzas instead of slides, without changing the items
+        stanzaLanguage?: "both" | "tamil" | "tanglish" | "" // replaces the language of the items
     }
     items: {
         [key: string]: StageItem

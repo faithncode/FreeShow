@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte"
     import type { LayoutRef, Line } from "../../../types/Show"
+    import { getStanzaInfos, joinStanzas } from "../../../common/stanza"
     import { peekStanzaAction } from "../actions/apiHelper"
     import { getLayoutRef } from "../helpers/show"
     import { _show } from "../helpers/shows"
@@ -12,7 +13,6 @@
     export let sourceOutputId: string = ""
     export let lineFilter: string = "both"
 
-    const VERSE_KEYS = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]"]
     const AUTO_CLOSE_S = 12
 
     interface StanzaInfo {
@@ -27,14 +27,7 @@
         isCurrent: boolean
     }
 
-    const HOTKEY_META: Record<string, { label: string; color: string }> = {
-        a: { label: "CHORUS", color: "#FFB400" },
-        s: { label: "INTRO", color: "#5B9BD5" },
-        b: { label: "BRIDGE", color: "#B07FD4" }
-    }
-    VERSE_KEYS.forEach((k, i) => {
-        HOTKEY_META[k] = { label: `Verse ${i + 1}`, color: "#94A3B8" }
-    })
+    const TYPE_COLORS = { chorus: "#FFB400", intro: "#5B9BD5", bridge: "#B07FD4", verse: "#94A3B8" }
 
     $: outputStores = $currentWindow === "output" ? $allOutputs : $outputs
     $: stageMainOutputId = sourceOutputId && outputStores[sourceOutputId] ? sourceOutputId : getActiveOutputs(outputStores, false, true, true)[0]
@@ -65,7 +58,7 @@
         return anyRef || []
     }
 
-    $: showRef = resolveShowRef(currentSlide, $showsCache)
+    $: showRef = joinStanzas(resolveShowRef(currentSlide, $showsCache), $showsCache[currentSlide?.id || ""]?.slides)
 
     function getLineText(line: Line): string {
         return (line.text || []).map((t) => t.value || "").join("")
@@ -105,70 +98,24 @@
             if (!lf || lf === "both") return true
             const hasTamil = containsTamil(text)
             if (lf === "tamil") return hasTamil
-            if (lf === "english") return !hasTamil
+            if (lf === "english" || lf === "tanglish") return !hasTamil
             return true
         }
 
-        let verseCount = 0
-        let verseDisplayCount = 0
+        const infos = new Map(getStanzaInfos(refs, show.slides).map((info) => [info.id, info]))
         const result: StanzaInfo[] = []
 
         groupOrder.forEach((gId) => {
             const gRefs = groupRefsMap.get(gId) || []
             const firstRef = gRefs[0]
-            const slide = show.slides[gId]
-            if (!slide) return
+            const info = infos.get(gId)
+            if (!info) return
 
-            const rawName = (slide.group || "").trim()
-            const lowerName = rawName.toLowerCase()
-
-            let explicitKey: string | null = null
-            for (const r of gRefs) {
-                const k = r.data?.actions?.slide_shortcut?.key || slide.actions?.slide_shortcut?.key
-                if (k) {
-                    explicitKey = k.toLowerCase()
-                    break
-                }
-            }
-
-            let hotkey = explicitKey || ""
-            let label = rawName || "Stanza"
-            let type: "chorus" | "intro" | "bridge" | "verse" = "verse"
-            let displayKey = ""
-
-            if (lowerName.startsWith("chorus") || lowerName === "c" || explicitKey === "a" || lowerName.includes("pallavi")) {
-                hotkey = hotkey || "a"
-                label = "CHORUS"
-                type = "chorus"
-                displayKey = "C"
-            } else if (lowerName.startsWith("intro") || lowerName === "i" || explicitKey === "s") {
-                hotkey = hotkey || "s"
-                label = "INTRO"
-                type = "intro"
-                displayKey = "I"
-            } else if (lowerName.startsWith("bridge") || lowerName === "b" || explicitKey === "b" || lowerName.includes("anupallavi")) {
-                hotkey = hotkey || "b"
-                label = "BRIDGE"
-                type = "bridge"
-                displayKey = "B"
-            } else {
-                type = "verse"
-                const match = lowerName.match(/(?:verse|stanza|saranam|charanam)\s*(\d+)/i)
-                if (match) {
-                    const num = parseInt(match[1])
-                    label = `Verse ${num}`
-                    hotkey = hotkey || VERSE_KEYS[num - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-                    displayKey = String(num)
-                } else {
-                    verseCount++
-                    label = `Verse ${verseCount}`
-                    hotkey = hotkey || VERSE_KEYS[verseCount - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-                    displayKey = String(++verseDisplayCount)
-                }
-            }
-
-            const meta = HOTKEY_META[hotkey.toLowerCase()]
-            const badgeColor = meta ? meta.color : "#94A3B8"
+            const label = info.type === "verse" || info.type === "other" ? info.label : info.label.toUpperCase()
+            const hotkey = info.key
+            const type = info.type === "other" ? "verse" : info.type
+            const badgeColor = TYPE_COLORS[type]
+            const displayKey = info.badge
 
             const allLines: string[] = []
             gRefs.forEach((r) => {
@@ -235,7 +182,7 @@
             groupId: stanza.groupId,
             layoutIndex: stanza.firstSlideIndex,
             key: stanza.hotkey
-        })
+        }, "app")
         closePanel()
     }
 

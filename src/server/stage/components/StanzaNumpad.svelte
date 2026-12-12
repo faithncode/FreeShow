@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from "svelte"
     import type { LayoutRef, Line } from "../../../types/Show"
+    import { getStanzaInfos } from "../../../common/stanza"
     import { getLayoutRef } from "../helpers/show"
     import { getItemText } from "../helpers/textStyle"
     import { send } from "../util/socket"
@@ -19,16 +20,8 @@
         isSeen: boolean
     }
 
-    const VERSE_KEYS = ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "["]
 
-    const HOTKEY_META: Record<string, { label: string; type: "chorus" | "intro" | "bridge" | "verse"; color: string }> = {
-        a: { label: "Chorus", type: "chorus", color: "#FFB400" },
-        s: { label: "Intro", type: "intro", color: "#5B9BD5" },
-        b: { label: "Bridge", type: "bridge", color: "#B07FD4" }
-    }
-    VERSE_KEYS.forEach((k, i) => {
-        HOTKEY_META[k] = { label: `Verse ${i + 1}`, type: "verse", color: "#94A3B8" }
-    })
+    const TYPE_COLORS = { chorus: "#FFB400", intro: "#5B9BD5", bridge: "#B07FD4", verse: "#94A3B8" }
 
     // Track seen groups
     let seenGroupIds = new Set<string>()
@@ -98,62 +91,19 @@
             groupRefsMap.get(gId)!.push(ref)
         })
 
-        let verseCount = 0
+        const infos = new Map(getStanzaInfos(refs, show.slides).map((info) => [info.id, info]))
         const result: StanzaInfo[] = []
 
         groupOrder.forEach((gId) => {
             const gRefs = groupRefsMap.get(gId) || []
             const firstRef = gRefs[0]
-            const slide = show.slides[gId]
-            if (!slide) return
+            const info = infos.get(gId)
+            if (!info) return
 
-            const rawGroupName = (slide.group || "").trim()
-            const lowerName = rawGroupName.toLowerCase()
-
-            // 1. Check explicit slide shortcut
-            let explicitKey: string | null = null
-            for (const r of gRefs) {
-                const k = r.data?.actions?.slide_shortcut?.key || slide.actions?.slide_shortcut?.key
-                if (k) {
-                    explicitKey = k.toLowerCase()
-                    break
-                }
-            }
-
-            // 2. Derive hotkey and label
-            let hotkey = explicitKey || ""
-            let label = rawGroupName || "Stanza"
-            let type: "chorus" | "intro" | "bridge" | "verse" = "verse"
-
-            if (lowerName.startsWith("chorus") || lowerName === "c" || explicitKey === "a") {
-                hotkey = hotkey || "a"
-                label = "Chorus"
-                type = "chorus"
-            } else if (lowerName.startsWith("intro") || lowerName === "i" || explicitKey === "s") {
-                hotkey = hotkey || "s"
-                label = "Intro"
-                type = "intro"
-            } else if (lowerName.startsWith("bridge") || lowerName === "b" || explicitKey === "b") {
-                hotkey = hotkey || "b"
-                label = "Bridge"
-                type = "bridge"
-            } else {
-                // Verse
-                type = "verse"
-                const match = lowerName.match(/verse\s*(\d+)/i)
-                if (match) {
-                    const num = parseInt(match[1])
-                    label = `Verse ${num}`
-                    hotkey = hotkey || VERSE_KEYS[num - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-                } else {
-                    verseCount++
-                    label = rawGroupName || `Verse ${verseCount}`
-                    hotkey = hotkey || VERSE_KEYS[verseCount - 1] || VERSE_KEYS[VERSE_KEYS.length - 1]
-                }
-            }
-
-            const meta = HOTKEY_META[hotkey.toLowerCase()]
-            const badgeColor = meta ? meta.color : "#94A3B8"
+            const label = info.label
+            const hotkey = info.key
+            const type = info.type === "other" ? "verse" : info.type
+            const badgeColor = TYPE_COLORS[type]
 
             // 3. Extract first lines
             const allLines: string[] = []
@@ -176,7 +126,7 @@
             result.push({
                 groupId: gId,
                 firstSlideIndex: firstRef.layoutIndex ?? 0,
-                name: rawGroupName,
+                name: info.label,
                 label,
                 hotkey: hotkey.toLowerCase(),
                 type,

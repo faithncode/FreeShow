@@ -158,11 +158,14 @@ export const stagePeekStanza: Writable<{
 } | null> = writable(null)
 // the song the stage works with: what is live, otherwise the last one shown or the one opened
 export const stageContext: Writable<{ id: string; layout?: string } | null> = writable(null)
+// a message from the operator on the stage monitors
+export const stageMessage: Writable<{ text: string; until?: number } | null> = writable(null)
 export const singerAlert: Writable<{
     stanza: string
     key?: string
     timestamp: number
     until: number
+    from?: string // linked computer
 } | null> = writable(null)
 export const showStanzaMenu: Writable<boolean> = writable(false)
 export const previewBuffers: Writable<any> = writable({})
@@ -515,6 +518,7 @@ export const $ = {
     stageShows,
     stagePeekStanza,
     stageContext,
+    stageMessage,
     showStanzaMenu,
     scriptures,
     scripturesCache,

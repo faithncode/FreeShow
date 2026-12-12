@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { setStanzaView } from "../../link/link"
     import { changeSlidesView } from "../../show/slides"
     import { actions, activePopup, activeShow, alertMessage, showsCache, slidesOptions } from "../../stores"
     import { translateText } from "../../utils/language"
@@ -6,6 +7,7 @@
     import { getActionIcon, runAction } from "../actions/actions"
     import Icon from "../helpers/Icon.svelte"
     import { _show } from "../helpers/shows"
+    import T from "../helpers/T.svelte"
     import { joinTime, secondsToTime } from "../helpers/time"
     import FloatingInputs from "../input/FloatingInputs.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
@@ -117,6 +119,13 @@
         {/if}
 
         <MaterialZoom hidden={!open} columns={$slidesOptions.columns} on:change={(e) => slidesOptions.set({ ...$slidesOptions, columns: e.detail })} />
+
+        <MaterialButton style="aspect-ratio: unset;" title="link.stanza_view_tip" on:click={() => setStanzaView(true)}>
+            <Icon size={1.1} id="stage" white />
+            <p><T id="link.stanzas" /></p>
+        </MaterialButton>
+
+        <div class="divider"></div>
 
         <MaterialButton class="context #slideViews" title="show.change_view: show.{$slidesOptions.mode} [Ctrl+Shift+V]" on:click={changeSlidesView}>
             <Icon size={1.3} id={$slidesOptions.mode} white={$slidesOptions.mode === "grid"} />

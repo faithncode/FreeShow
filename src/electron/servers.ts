@@ -63,6 +63,8 @@ function createServerInstance(id: ServerName) {
     })
 
     if (id === "STAGE") {
+        // short addresses that are easy to type on a phone
+        app.get(["/stanza", "/numpad"], (req, res: Response) => res.redirect(`/?${req.path.slice(1)}`))
         // app.get('/show/:showId/:slideId', handleShowSlideHtmlRequest);
         // Serve media files
         // app.get('/media/:token', handleMediaRequest);

@@ -3,8 +3,9 @@
     import { fly, scale } from "svelte/transition"
     import { singerAlert } from "../../stores"
 
-    let alert: { stanza: string; key?: string; timestamp: number; until: number } | null = null
+    let alert: { stanza: string; key?: string; timestamp: number; until: number; from?: string } | null = null
     let remainingSec = 7
+    let durationSec = 7
     let timer: NodeJS.Timeout | null = null
     let interval: NodeJS.Timeout | null = null
 
@@ -22,7 +23,9 @@
             return
         }
 
-        remainingSec = 7
+        const duration = Math.max(1000, val.until - Date.now())
+        durationSec = duration / 1000
+        remainingSec = Math.round(durationSec)
 
         interval = setInterval(() => {
             remainingSec -= 1
@@ -33,7 +36,7 @@
 
         timer = setTimeout(() => {
             close()
-        }, 7000)
+        }, duration)
     })
 
     function close() {
@@ -68,7 +71,7 @@
                 <span class="beacon-dot"></span>
                 <span class="beacon-ring"></span>
             </div>
-            <span class="alert-tag">SINGER REQUEST</span>
+            <span class="alert-tag">{alert.from || "SINGER REQUEST"}</span>
             <span class="time-badge">{remainingSec}s</span>
             <button class="close-btn" on:click={close} aria-label="Dismiss alert">✕</button>
         </div>
@@ -90,7 +93,7 @@
         <div class="countdown-track">
             <div
                 class="countdown-fill"
-                style="animation-duration: 7s;"
+                style="animation-duration: {durationSec}s;"
             ></div>
         </div>
     </div>
