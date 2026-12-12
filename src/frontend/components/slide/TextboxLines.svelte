@@ -174,6 +174,14 @@
 
     // FONT SIZE
 
+    // a whole stanza keeps the size difference between its lines (like a smaller transliteration)
+    const getSize = (textStyle: string | undefined) => Number(getStyles(textStyle, true)?.["font-size"]) || 0
+    function getJoinedRatio(textStyle: string | undefined) {
+        if (!item?.joined) return 1
+        const texts = (item.lines || []).flatMap((line) => line.text || []).filter((a) => !a.customType?.includes("disableTemplate"))
+        return getSize(textStyle) / getSize(texts[0]?.style) || 1
+    }
+
     function resolveFontSize(style: string, outputStyle: Styles | null) {
         let styleObj = getStyles(style, true)
         const baseFontSize = Number(styleObj["font-size"] || 100) || 100
@@ -424,11 +432,11 @@
                                         {:else}
                                             {#each line.text || [] as text, ti}
                                                 {@const value = text.value?.replaceAll("\n", "<br>") || "<br>"}
-                                                {@const fontRatio = text.customType?.includes("disableTemplate") && !text.customType?.includes("jw") ? customTypeRatio : 1}
+                                                {@const fontRatio = text.customType?.includes("disableTemplate") && !text.customType?.includes("jw") ? customTypeRatio : getJoinedRatio(text.style)}
                                                 {@const segmentFontSize = fontSize ? fontSize * fontRatio : style ? resolveFontSize(text.baseStyle || text.style, outputStyle) : 100}
 
                                                 <!-- NOTE: must be on the same line for rendering ...>{@html -->
-                                                <span class="textContainer" style="{style ? getCustomStyle(text.style) : ''}{getColor(text.style)}{customStyle}{text.customType?.includes('disableTemplate') ? text.style : ''}{fontSize ? `;font-size: ${fontSize * fontRatio}px;` : style ? getCustomFontSize(text.style, outputStyle) : ''};--base-font-size: {segmentFontSize}px;">{@html getTextValue(value, i, ti, updateDynamic)}</span>
+                                                <span class="textContainer" data-autosize-ratio={item?.joined ? fontRatio : undefined} style="{style ? getCustomStyle(text.style) : ''}{getColor(text.style)}{customStyle}{text.customType?.includes('disableTemplate') ? text.style : ''}{fontSize ? `;font-size: ${fontSize * fontRatio}px;` : style ? getCustomFontSize(text.style, outputStyle) : ''};--base-font-size: {segmentFontSize}px;">{@html getTextValue(value, i, ti, updateDynamic)}</span>
                                             {/each}
                                         {/if}
                                     </div>
@@ -480,11 +488,11 @@
                             {:else}
                                 {#each line.text || [] as text, ti}
                                     {@const value = text.value?.replaceAll("\n", "<br>") || "<br>"}
-                                    {@const fontRatio = text.customType?.includes("disableTemplate") && !text.customType?.includes("jw") ? customTypeRatio : 1}
+                                    {@const fontRatio = text.customType?.includes("disableTemplate") && !text.customType?.includes("jw") ? customTypeRatio : getJoinedRatio(text.style)}
                                     {@const segmentFontSize = fontSize ? fontSize * fontRatio : style ? resolveFontSize(text.baseStyle || text.style, outputStyle) : 100}
 
                                     <!-- NOTE: must be on the same line for rendering ...>{@html -->
-                                    <span class="textContainer" style="{style ? getCustomStyle(text.style) : ''}{getColor(text.style)}{customStyle}{text.customType?.includes('disableTemplate') ? text.style : ''}{fontSize ? `;font-size: ${fontSize * fontRatio}px;` : style ? getCustomFontSize(text.style, outputStyle) : ''};--base-font-size: {segmentFontSize}px;">{@html getTextValue(value, i, ti, updateDynamic)}</span>
+                                    <span class="textContainer" data-autosize-ratio={item?.joined ? fontRatio : undefined} style="{style ? getCustomStyle(text.style) : ''}{getColor(text.style)}{customStyle}{text.customType?.includes('disableTemplate') ? text.style : ''}{fontSize ? `;font-size: ${fontSize * fontRatio}px;` : style ? getCustomFontSize(text.style, outputStyle) : ''};--base-font-size: {segmentFontSize}px;">{@html getTextValue(value, i, ti, updateDynamic)}</span>
                                 {/each}
                             {/if}
                         </div>

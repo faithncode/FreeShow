@@ -382,6 +382,7 @@
             <MaterialButton title="titlebar.edit" icon="edit" on:click={editStyle} />
         {/if}
     </InputRow>
+    <MaterialToggleSwitch label="stanza_text.main_whole" checked={!!currentOutput?.wholeStanza} defaultValue={false} on:change={(e) => updateOutput("wholeStanza", e.detail)} />
 {/if}
 
 <!-- WIP toggle fullscreen (Mac) ?? Only working one time for some reason -->

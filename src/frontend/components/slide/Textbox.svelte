@@ -686,6 +686,8 @@
 
     function setItemAutoFontSize(fontSize) {
         const hasTemplateOverride = (outputStyle?.template && outputStyle.template !== currentShowTemplateId) || (isScriptureContext && !!styleScriptureTemplateId) || !!slideData?.settings?.template || (resolvedTemplateId && resolvedTemplateId !== currentShowTemplateId)
+        // the size for a whole stanza is not the size of the slide
+        if (item?.joined) return
         if (isStage || itemIndex < 0 || $currentWindow || ref.showId === "temp" || styleTemplateUsed || hasTemplateOverride) return
 
         const canPersistToItem = (storeItem: any) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyStageText, filterLines, findStanzaByKey, getStanzaId, getStanzaInfos, getStanzaRefs, joinStanzas } from "./stanza"
+import { applyStageText, filterLines, findStanzaByKey, getStanzaId, getStanzaIndexes, getStanzaInfos, getStanzaRefs, getStanzaStep, joinStanzaItems, joinStanzas } from "./stanza"
 
 const parent = (id: string, layoutIndex: number, key = "") => ({ type: "parent", id, index: layoutIndex, layoutIndex, data: key ? { actions: { slide_shortcut: { key } } } : {} })
 const child = (id: string, layoutIndex: number, parentId: string, parentIndex: number) => ({ type: "child", id, layoutIndex, parent: { id: parentId, layoutIndex: parentIndex } })
@@ -73,5 +73,51 @@ describe("labels and keys", () => {
     it("gives keys to songs without any", () => {
         expect(labels(infos(["Intro"], ["Pallavi"], ["Anupallavi"], ["Charanam 1"], ["Charanam 2"], ["Tag"]))).toEqual(["Intro s", "Chorus a", "Bridge b", "Verse 1 q", "Verse 2 w", "Tag e"])
         expect(labels(infos(["Chorus"], ["Chorus"], ["Verse 1"]))).toEqual(["Chorus a", "Chorus w", "Verse 1 q"])
+    })
+})
+
+describe("whole stanzas on the main screen", () => {
+    // verse (0-2), chorus (3-4), verse again (5-7)
+    const refs: any[] = [parent("a", 0), child("a2", 1, "a", 0), child("a3", 2, "a", 0), parent("c", 3), child("c2", 4, "c", 3), parent("a", 5), child("a2", 6, "a", 5), child("a3", 7, "a", 5)]
+    const item = (...lines: string[]) => ({ style: "top:0;", autoFontSize: 90, lines: lines.map((value) => ({ align: "", text: [{ value, style: "" }] })) })
+    const values = (a: any) => a.lines.map((line: any) => line.text[0].value)
+
+    it("finds the slides of a stanza", () => {
+        expect(getStanzaIndexes(refs, 1)).toEqual([0, 1, 2])
+        expect(getStanzaIndexes(refs, 7)).toEqual([5, 6, 7])
+        expect(getStanzaIndexes([parent("a", 0), child("a2", 1, "a", 0)], 0)).toBe(null)
+        expect(getStanzaIndexes(refs, 20)).toBe(null)
+    })
+    it("goes stanza by stanza", () => {
+        expect(getStanzaStep(refs, undefined, true)).toBe(0)
+        expect(getStanzaStep(refs, 1, true)).toBe(3)
+        expect(getStanzaStep(refs, 3, true)).toBe(5)
+        expect(getStanzaStep(refs, 5, true)).toBe(-1)
+        expect(getStanzaStep(refs, undefined, false)).toBe(5)
+        expect(getStanzaStep(refs, 7, false)).toBe(3)
+        expect(getStanzaStep(refs, 0, false)).toBe(-1)
+        expect(getStanzaStep([parent("a", 0), child("a2", 1, "a", 0)], 0, true)).toBe(null)
+    })
+    it("skips disabled slides and loops", () => {
+        const disabled = refs.map((ref, i) => (i === 3 || i === 4 ? { ...ref, data: { disabled: true } } : ref))
+        expect(getStanzaStep(disabled, 0, true)).toBe(5)
+        const first = refs.map((ref, i) => (i === 3 ? { ...ref, data: { disabled: true } } : ref))
+        expect(getStanzaStep(first, 0, true)).toBe(4)
+        expect(getStanzaIndexes(first, 4)).toEqual([4])
+        expect(getStanzaStep(refs.map((ref, i) => (i === 7 ? { ...ref, data: { end: true } } : ref)), 5, true)).toBe(0)
+    })
+    it("joins the text without changing the slides", () => {
+        const slides = [[item("1", "2"), { type: "media", src: "x" }], [item("3", "4")], [item("5")]]
+        const before = JSON.stringify(slides)
+        const joined = joinStanzaItems(slides)
+        expect(joined.length).toBe(2)
+        expect(values(joined[0])).toEqual(["1", "2", "3", "4", "5"])
+        expect(joined[0]).toMatchObject({ textFit: "shrinkToFit", joined: true })
+        expect(joined[0].autoFontSize).toBe(undefined)
+        expect(JSON.stringify(slides)).toBe(before)
+    })
+    it("keeps the text when there are more or no textboxes", () => {
+        expect(values(joinStanzaItems([[item("1")], [item("2"), item("3")]])[0])).toEqual(["1", "2", "3"])
+        expect(values(joinStanzaItems([[{ type: "media" }], [item("2")]])[1])).toEqual(["2"])
     })
 })

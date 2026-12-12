@@ -1435,6 +1435,8 @@
         "show_main": "Mark what is on the main screen",
         "stage": "Stage monitor text",
         "stage_language": "Stage monitor language",
+        "main_whole": "Whole stanza on the main screen",
+        "main_tip": "All the slides of a stanza are shown as one, and next goes to the next stanza. The song itself is not changed. If another output is still slide by slide, next goes slide by slide for all of them.",
         "by_layout": "As in the stage layout",
         "whole": "Whole stanza at a time",
         "tip": "Only used on this computer. With whole stanzas the stage monitor has all the lines, and only changes when another stanza is shown. The next slide text becomes the next unseen stanza. Songs without Tamil/transliteration pairs always show as written."

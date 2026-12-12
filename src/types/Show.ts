@@ -113,6 +113,7 @@ export interface Item {
     list?: List
     textFit?: AutosizeTypes // auto size text fix option (default: shrinkToFit)
     autoFontSize?: number // only used to store the calculated auto size text size
+    joined?: boolean // only in outputs: has the text of a whole stanza
     style: string
     align?: string
     specialStyle?: any // line gap && line background

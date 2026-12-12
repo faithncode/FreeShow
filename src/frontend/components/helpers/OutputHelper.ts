@@ -1,4 +1,5 @@
 import { get } from "svelte/store"
+import { getStanzaStep } from "../../../common/stanza"
 import { Main } from "../../../types/IPC/Main"
 import type { OutData } from "../../../types/Output"
 import type { ProjectShowRef, ShowRef } from "../../../types/Projects"
@@ -10,8 +11,9 @@ import { playFolder, togglePlayingMedia } from "../../utils/shortcuts"
 import { openProjectItem } from "../show/project"
 import { clone } from "./array"
 import { getAllActiveOutputIds, isOutputBound, setOutput } from "./output"
-import { checkActionTrigger, getFewestOutputLines, getItemWithMostLines, playPdf, updateOut } from "./showActions"
+import { checkActionTrigger, getFewestOutputLines, getItemWithMostLines, isWholeStanzas, playPdf, updateOut } from "./showActions"
 import { _show } from "./shows"
+import { getSongRefs } from "../stage/stanzaRefs"
 import { runActionId } from "../actions/actions"
 
 type Options = { isSpace: boolean; slideLayers: boolean; playNext: boolean }
@@ -345,12 +347,25 @@ export class OutputHelper {
         return next ? this.getNextSlide(outputId, data) : this.getPreviousSlide(outputId, data)
     }
 
+    // the first slide of the next/previous stanza, or undefined if it should go slide by slide
+    private static getStanzaSlide(outputId: string, data: OutSlide, next: boolean): OutSlide | null | undefined {
+        if (!isWholeStanzas()) return undefined
+
+        const layout = data.layout || get(showsCache)[data.id]?.settings?.activeLayout
+        const index = getStanzaStep(getSongRefs(data.id, layout), data.index, next, (ref) => !this.slideCannotBeOutputted(outputId, ref))
+        if (index === null) return undefined
+        return index < 0 ? null : { id: data.id, layout, index }
+    }
+
     private static getNextSlide(outputId: string, data: OutSlide | null): OutSlide | null {
         if (!data) return null
         data = clone(data)
 
         const currentShow = get(showsCache)[data.id]
         if (!currentShow) return null
+
+        const stanza = this.getStanzaSlide(outputId, data, true)
+        if (stanza !== undefined) return stanza
 
         if (!data.layout) data.layout = currentShow.settings?.activeLayout
         const layoutRef = this.getShowLayout(data)
@@ -386,6 +401,9 @@ export class OutputHelper {
 
         const currentShow = get(showsCache)[data.id]
         if (!currentShow) return null
+
+        const stanza = this.getStanzaSlide(outputId, data, false)
+        if (stanza !== undefined) return stanza
 
         if (!data.layout) data.layout = currentShow.settings?.activeLayout
         const layoutRef = this.getShowLayout(data)

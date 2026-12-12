@@ -181,6 +181,15 @@ export function getFewestOutputLines(updater = get(outputs)) {
     return Number(currentLines)
 }
 
+// go stanza by stanza when that is what all of the outputs show, otherwise the others would miss slides
+export function isWholeStanzas(updater = get(outputs)) {
+    const ids = getActiveOutputs(updater, true, true, true).filter((id) => {
+        const layers = get(styles)[updater[id]?.style || ""]?.layers
+        return !Array.isArray(layers) || layers.includes("slide")
+    })
+    return !!ids.length && ids.every((id) => updater[id]?.wholeStanza)
+}
+
 // get output with fewest revealed lines
 export function getFewestOutputLinesReveal(updater = get(outputs)) {
     const outs = getActiveOutputs(updater, true, true, true)

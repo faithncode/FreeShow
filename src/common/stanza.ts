@@ -64,6 +64,62 @@ export function getStanzaRefs<T extends Ref>(refs: T[], stanzaId: string): T[] {
     return all.filter((ref) => getStart(ref) === getStart(all[0]))
 }
 
+// MAIN SCREEN
+
+const getStanzaStart = (ref: Ref) => (ref.type === "child" ? ref.parent?.layoutIndex : ref.layoutIndex) ?? -1
+
+// the layout indexes of the stanza a slide is in, or null if it should stay slide by slide
+export function getStanzaIndexes<T extends Ref>(refs: T[], index: number, canShow: (ref: T) => boolean = (ref) => !ref.data?.disabled): number[] | null {
+    // everything in one group is not a song with stanzas (like a presentation)
+    if (!refs[index] || new Set(refs.map(getStanzaId)).size < 2) return null
+
+    const start = getStanzaStart(refs[index])
+    const indexes = refs.map((_, i) => i).filter((i) => getStanzaStart(refs[i]) === start && canShow(refs[i]))
+    return indexes.length ? indexes : null
+}
+
+// first slide of the next/previous stanza, -1 if there are no more, or null if it should go slide by slide
+export function getStanzaStep<T extends Ref>(refs: T[], index: number | undefined, next: boolean, canShow?: (ref: T) => boolean): number | null {
+    const starts = [...new Set(refs.map((_, i) => getStanzaIndexes(refs, i, canShow)?.[0] ?? -1))].filter((i) => i > -1)
+    if (!starts.length) return null
+    if (index === undefined || !refs[index]) return (next ? starts[0] : starts[starts.length - 1]) ?? -1
+
+    const start = getStanzaStart(refs[index])
+    // loop to the start
+    if (next && refs.some((ref) => getStanzaStart(ref) === start && ref.data?.end)) return starts[0]
+
+    const others = starts.filter((i) => (next ? getStanzaStart(refs[i]) > start : getStanzaStart(refs[i]) < start))
+    return (next ? others[0] : others[others.length - 1]) ?? -1
+}
+
+/**
+ * The slides of a stanza as one: the first slide, with the text of the others added to its textboxes.
+ * Text that does not fit is made smaller. Nothing is changed in the song.
+ */
+export function joinStanzaItems(slides: { [key: string]: any }[][]): any[] {
+    const isText = (item: any) => (item?.type || "text") === "text"
+    const getLines = (item: any) => (item.lines || []).filter((line: any) => line?.text?.some((a: any) => a.value?.trim()))
+
+    const items: any[] = (slides[0] || []).filter(Boolean).map((item) => ({ ...item }))
+    if (slides.length < 2) return items
+
+    slides.slice(1).forEach((slideItems) => {
+        const textboxes = items.filter(isText)
+        ;(slideItems || []).filter((item) => item && isText(item) && getLines(item).length).forEach((item, i) => {
+            const target = textboxes[Math.min(i, textboxes.length - 1)]
+            if (target) target.lines = [...getLines(target), ...getLines(item)]
+            else items.push({ ...item })
+        })
+    })
+
+    return items.map((item) => {
+        if (!isText(item)) return item
+        // all of it is shown at once, with its own text size
+        const { autoFontSize: _size, clickReveal: _click, lineReveal: _line, ...joined } = item
+        return { ...joined, joined: true, textFit: !item.textFit || item.textFit === "none" ? "shrinkToFit" : item.textFit }
+    })
+}
+
 // STAGE MONITOR
 
 // set for a stage layout, so its boxes can stay as they are

@@ -99,9 +99,16 @@ Quick lyrics, clipboard and text files use the same keys as the numpad and phone
 
 - **Stage monitor text**: "Whole stanza at a time" shows all the lines of the stanza. The stage monitor only changes at the next stanza, also while the Mac Studio goes through it two lines at a time. The next slide text becomes the next unseen stanza.
 - **Stage monitor language**: both, Tamil or Tanglish.
+- **Whole stanza on the main screen**: shows all the slides of a stanza as one, also when the song has two lines on each slide. Next and previous go to the next and previous stanza, and text that does not fit is made smaller. There is one switch for each output (also in Settings > Outputs). It works without linking, and the song itself is not changed.
 - **Mark what is on the main screen**: turn it off to hide the "Main screen" label and border on the stanza buttons. Next unseen and On stage are still marked.
 
 These are only used on that computer, for all its stage layouts. The layouts themselves are not changed, and "As in the stage layout" goes back. The stage editor always shows the layout as it was made. A song with only one stanza still goes slide by slide.
+
+With whole stanzas on the main screen:
+
+- If one output is still slide by slide (like lower thirds), next goes slide by slide for all of them, and the whole stanza stays until the next one.
+- Slides belong together when they are in the same group, or are in a row with the same numbered name (like "Verse 1", "Verse 1"). Several slides only called "Verse" stay apart.
+- The background and actions of the first slide of the stanza are used. Those on its other slides are not run when going stanza by stanza.
 
 ### Choose what a press does
 

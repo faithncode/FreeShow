@@ -1,6 +1,6 @@
 <script lang="ts">
     import { STANZA_LANGUAGES, type StageTextSettings } from "../../../../common/stanza"
-    import { dictionary, special, stageShows } from "../../../stores"
+    import { dictionary, outputs, special, stageShows } from "../../../stores"
     import { translateText } from "../../../utils/language"
     import T from "../../helpers/T.svelte"
     import InputRow from "../../input/InputRow.svelte"
@@ -26,6 +26,17 @@
     ]
     $: stageLanguages = [{ value: "layout", label: translateText("stanza_text.by_layout", $dictionary) }, ...buttonLanguages.map((a) => ({ ...a, value: a.value === "original" ? "both" : a.value }))]
 
+    // MAIN SCREEN
+
+    $: mainOutputs = Object.entries($outputs).filter(([_, a]) => !a.stageOutput && a.enabled)
+
+    function updateOutput(id: string, wholeStanza: boolean) {
+        outputs.update((a) => {
+            if (a[id]) a[id].wholeStanza = wholeStanza
+            return a
+        })
+    }
+
     function updateStage(values: StageTextSettings) {
         stageShows.update((a) => Object.fromEntries(Object.entries(a).map(([id, layout]) => [id, { ...layout, settings: { ...layout.settings, ...values } }])))
     }
@@ -42,6 +53,11 @@
     <MaterialDropdown label="stanza_text.stage_language" options={stageLanguages} value={stageLanguage} on:change={(e) => updateStage({ stanzaLanguage: e.detail === "layout" ? "" : e.detail })} />
 </InputRow>
 <p class="note"><T id="stanza_text.tip" /></p>
+
+{#each mainOutputs as [id, output] (id)}
+    <MaterialToggleSwitch label="{translateText('stanza_text.main_whole', $dictionary)}{mainOutputs.length > 1 ? ` (${output.name})` : ''}" checked={!!output.wholeStanza} defaultValue={false} on:change={(e) => updateOutput(id, e.detail)} />
+{/each}
+<p class="note"><T id="stanza_text.main_tip" /></p>
 
 <style>
     .note {

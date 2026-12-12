@@ -34,6 +34,7 @@ export interface Output {
     invisible?: boolean
     taskbar?: boolean
     style?: string
+    wholeStanza?: boolean // show all the slides of a stanza as one
     show?: any
     out?: OutData
 }

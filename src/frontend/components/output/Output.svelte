@@ -5,6 +5,7 @@
     import { compositedOutputs } from "../drawer/live/streamLayer"
     import { mediaFill, mediaLayered } from "./layers/mediaLayers"
     import { uid } from "uid"
+    import { getStanzaIndexes, joinStanzaItems } from "../../../common/stanza"
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
     import type { AnimationData, Item, LayoutRef, OutBackground, OutScene, OutSlide, Slide, SlideData, Template, Overlays as TOverlays, Transition } from "../../../types/Show"
@@ -16,6 +17,7 @@
     import { defaultLayers, getCurrentStyle, getMetadata, getOutputLines, getOutputTransitions, getResolution, getSlideFilter, getStyleTemplate, setTemplateStyle } from "../helpers/output"
     import { _show } from "../helpers/shows"
     import Image from "../media/Image.svelte"
+    import { getSongRefs } from "../stage/stanzaRefs"
     import Zoomed from "../slide/Zoomed.svelte"
     import { updateAnimation } from "./animation"
     import EffectOutput from "./effects/EffectOutput.svelte"
@@ -126,6 +128,43 @@
         }
     }
     $: if (outputId) updateOutData()
+
+    // WHOLE STANZAS
+    $: wholeStanza = !!currentOutput?.wholeStanza
+    let handledWholeStanza = false
+    $: if (wholeStanza !== handledWholeStanza) {
+        handledWholeStanza = wholeStanza
+        updateOutData("slide", true)
+    }
+    // layout indexes of the slides that are shown as one
+    let stanzaIndexes: number[] | null = null
+    let metadataIndex: number | undefined = undefined
+
+    // the content stays the same while going through the slides of a stanza
+    function getOutSlide(outSlide: OutSlide | null | undefined): OutSlide | null {
+        stanzaIndexes = null
+        metadataIndex = outSlide?.index
+        if (!outSlide) return null
+
+        const newSlide = clone(outSlide)
+        if (!currentOutput?.wholeStanza || (newSlide.type || "show") !== "show" || !newSlide.id || newSlide.id.startsWith("temp") || newSlide.index === undefined) return newSlide
+
+        const refs = getSongRefs(newSlide.id, newSlide.layout)
+        const indexes = getStanzaIndexes(refs, newSlide.index)
+        // a disabled slide can still be shown by clicking on it
+        if (!indexes?.includes(newSlide.index)) return newSlide
+
+        stanzaIndexes = indexes
+        const last = indexes[indexes.length - 1]
+        metadataIndex = refs.slice(last + 1).some((ref) => !ref.data?.disabled) ? indexes[0] : last
+
+        newSlide.index = indexes[0]
+        delete newSlide.line
+        delete newSlide.revealCount
+        delete newSlide.itemClickReveal
+        return newSlide
+    }
+
     function updateOutData(type = "", forceUpdate = false) {
         if (!type || type === "slide") {
             let noLineCurrent = clone(slide)
@@ -143,7 +182,7 @@
             // // timeout to allow component text to clear before removing component (needed for videoTime condition updates)
             // setTimeout(() => (slide = clone(out.slide || null)))
 
-            slide = clone(out.slide || null)
+            slide = getOutSlide(out.slide)
         }
         if (!type || type === "background") background = clone(out.background || null)
         if (!type || type === "overlays") {
@@ -203,13 +242,23 @@
             if (slide.id === "temp" || slide.id === "tempText") return { items: slide.tempItems }
             if (!currentLayout) return null
 
+            if (stanzaIndexes && stanzaIndexes.length > 1) return getStanzaSlide(stanzaIndexes)
+
             let slideId: string = currentLayout[slide?.index]?.id || ""
             return clone(_show(slide.id).slides([slideId]).get()[0] || {})
+        }
+
+        function getStanzaSlide(indexes: number[]) {
+            const slides: Slide[] = indexes.map((index) => clone(_show(slide.id).slides([currentLayout[index]?.id]).get()[0])).filter(Boolean)
+            // the template is made for each slide, so it has to be added before they are joined
+            const items = slides.map((a) => (styleId ? setTemplateStyle(slide, currentStyle, a.items, outputId, (a as any).customDynamicValues) : a.items))
+            return { ...slides[0], items: joinStanzaItems(items) }
         }
 
         // add template item keys to not update item when no changes is made (when custom style template is set)
         function formatSlide(currentSlide) {
             if (!currentSlide) return null
+            if (stanzaIndexes && stanzaIndexes.length > 1) return currentSlide
             let newSlide = clone(currentSlide)
             newSlide.items = setTemplateStyle(slide, currentStyle, newSlide.items, outputId, newSlide.customDynamicValues)
             return newSlide
@@ -225,7 +274,7 @@
     // custom template
     // currentSlide is so the background updates when scripture is removed (if template background on both) - not changed in preview
     $: if (currentStyle && currentSlide !== undefined) {
-        if (styleId && currentSlide) setTemplateItems()
+        if (styleId && currentSlide && !currentSlide.items?.some((a) => a?.joined)) setTemplateItems()
         getStyleTemplateData()
     }
     const setTemplateItems = () => (currentSlide!.items = setTemplateStyle(slide!, currentStyle, currentSlide!.items, outputId, currentSlide!.customDynamicValues))
@@ -242,13 +291,13 @@
         // don't update until all outputs has updated their "line" value
         if (linesTimeout) clearTimeout(linesTimeout)
         linesTimeout = setTimeout(() => {
-            lines[currentLineId] = getOutputLines(slide!, currentStyle.lines) // , currentSlide
+            lines[currentLineId] = stanzaIndexes ? { start: null, end: null, clickRevealed: true } : getOutputLines(slide!, currentStyle.lines) // , currentSlide
             if (slide?.index !== undefined) lines[`${currentLineId}_${slide.index}`] = lines[currentLineId]
         }, updateLinesTime)
     }
 
     // metadata
-    $: metadataItems = getMetadata($showsCache[(slide as any)?.id || ""], currentStyle, slide, $templates)
+    $: metadataItems = getMetadata($showsCache[(slide as any)?.id || ""], currentStyle, slide && stanzaIndexes ? { ...slide, index: metadataIndex } : slide, $templates)
     let currentMetadataItems: Item[] = []
     let cachedMetadataStr = ""
     let isMetadataClearing = false
