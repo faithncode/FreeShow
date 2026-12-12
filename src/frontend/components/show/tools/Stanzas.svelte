@@ -73,6 +73,9 @@
         return large ? lines : lines.slice(0, 2)
     }
 
+    // what is on the main screen is not always useful for the one at the stage
+    $: showMain = $special.stanzaShowMain !== false
+
     const requestState = (stanza: Stanza, current: typeof request) => (current && stanza.ids.includes(current.groupId) && current.state !== "synced" ? current.state : "")
 
     $: isOff = getPressSettings($special, "app").first === "off"
@@ -123,13 +126,14 @@
         {#if !large}<p class="song">{show?.name || ""}</p>{/if}
         {#each stanzas as stanza (stanza.groupId)}
             {@const state = requestState(stanza, request)}
-            <div class="stanza" class:current={stanza.isCurrent} class:requested={!!state}>
+            {@const isMain = showMain && stanza.isCurrent}
+            <div class="stanza" class:current={isMain} class:requested={!!state}>
                 <button class="request" class:isOff data-title={translateText(isOff ? "stanza_press.is_off" : "link.request", $dictionary)} on:click={() => requestStanza(stanza)}>
                     <span class="key" style={stanza.color ? `border-color: ${stanza.color};` : ""}>{stanza.key.toUpperCase()}</span>
                     <span class="text">
                         <span class="name">
                             {stanza.name}
-                            {#if stanza.isCurrent}<b class="state">· <T id="link.state_main" /></b>{/if}
+                            {#if isMain}<b class="state">· <T id="link.state_main" /></b>{/if}
                             {#if state === "queued"}<b class="state next">· <T id="link.state_queued" /></b>{/if}
                             {#if state === "live"}<b class="state next">· <T id="link.state_stage" /></b>{/if}
                         </span>
@@ -139,7 +143,7 @@
                     </span>
                 </button>
                 <MaterialButton style="padding: 8px;" title="link.show_now" disabled={$outLocked} on:click={() => showStanza(stanza)}>
-                    <Icon id="play" white={!stanza.isCurrent} />
+                    <Icon id="play" white={!isMain} />
                 </MaterialButton>
             </div>
         {/each}

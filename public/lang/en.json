@@ -1432,6 +1432,7 @@
         "title": "Stanza text",
         "options": "Options",
         "buttons": "Language on the stanza buttons",
+        "show_main": "Mark what is on the main screen",
         "stage": "Stage monitor text",
         "stage_language": "Stage monitor language",
         "by_layout": "As in the stage layout",
