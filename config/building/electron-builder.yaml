@@ -74,6 +74,10 @@ deb:
 mac:
     icon: build/public/icon.png
     files:
+        # only excludes here would include the whole project folder, also files that are not part of the app
+        - build/electron/**
+        - build/types/**
+        - public/**
         - "!**/node_modules/openmediatransport/lib/{linux-*,win-*}/**"
         - "!**/node_modules/better-sqlite3/prebuilds/{linux*,win32-*}.node"
     asarUnpack:
