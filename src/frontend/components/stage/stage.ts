@@ -1,3 +1,4 @@
+import { isWholeStanzas } from "../helpers/showActions"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Item, LayoutRef } from "../../../types/Show"
@@ -69,11 +70,16 @@ export function addStageItem(itemType: string, options: any = {}, textValue = ""
     return itemId
 }
 
+// what the stage web pages get: whole stanzas when the main screen has them
+export function getClientLayout<T extends { settings?: any }>(layout: T): T {
+    return isWholeStanzas() ? { ...layout, settings: { ...layout.settings, wholeStanza: true } } : layout
+}
+
 export function updateStageShow() {
     Object.entries(get(connections).STAGE || {}).forEach(([id, stage]) => {
         const show = arrayToObject(filterObjectArray([get(stageShows)[stage.active || ""]], ["disabled", "name", "settings", "items"]))[0]
         if (!show) return
-        if (!show.disabled) window.api.send(STAGE, { channel: "LAYOUT", id, data: show })
+        if (!show.disabled) window.api.send(STAGE, { channel: "LAYOUT", id, data: getClientLayout(show) })
     })
 }
 

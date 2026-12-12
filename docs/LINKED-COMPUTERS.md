@@ -106,6 +106,7 @@ These are only used on that computer, for all its stage layouts. The layouts the
 
 With whole stanzas on the main screen:
 
+- The stage monitor shows whole stanzas as well, also when its text is set to "As in the stage layout".
 - If one output is still slide by slide (like lower thirds), next goes slide by slide for all of them, and the whole stanza stays until the next one.
 - Slides belong together when they are in the same group, or are in a row with the same numbered name (like "Verse 1", "Verse 1"). Several slides only called "Verse" stay apart.
 - The background and actions of the first slide of the stanza are used. Those on its other slides are not run when going stanza by stanza.
@@ -119,9 +120,11 @@ Settings > Connection > **Picking a stanza**. Each computer has its own settings
 | Put in next unseen | Waits in the next unseen box |
 | Show on stage | Current on stage until the main screen gets there |
 | On stage, then back | Current on stage for the number of seconds you set |
-| Show on the main screen | Changes the main output of that computer |
+| Show on the main screen and stage | Changes the main output of that computer, and its stage monitor follows |
 | Only alert the operator | Nothing changes on stage |
 | Off | Pressing does nothing. The play buttons still work |
+
+To change both screens by pressing a stanza twice: set **Pressing the same one again** to "Show on the main screen and stage".
 
 Set it separately for the **stanza buttons**, the **numpad** and **phones**. **Picked on the linked computer** decides what this computer does when the other one picks a stanza: the same, or something else. It can never change the main screen.
 

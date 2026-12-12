@@ -69,6 +69,8 @@ import { hasNewerUpdate } from "./common"
 import { driveConnect } from "./drive"
 import { convertBackgrounds, getFilteredAudioChannels } from "./remoteTalk"
 import { send } from "./request"
+import { isWholeStanzas } from "../components/helpers/showActions"
+import { getClientLayout, updateStageShow } from "../components/stage/stage"
 import { arrayToObject, eachConnection, filterObjectArray, sendData, timedout } from "./sendData"
 
 export function storeSubscriber() {
@@ -190,6 +192,7 @@ export function storeSubscriber() {
         if (hasBook && hasChapter && hasVerses) send(REMOTE, ["ACTIVE_SCRIPTURE"], data)
     })
 
+    let lastWholeStanzas = false
     outputs.subscribe(async (data) => {
         // wait in case multiple slide layers get activated right after each other - to reduce the amount of updates
         if (await hasNewerUpdate("LISTENER_OUTPUTS", 1)) return
@@ -209,6 +212,11 @@ export function storeSubscriber() {
         })
 
         // STAGE
+        const wholeStanzas = isWholeStanzas(data)
+        if (wholeStanzas !== lastWholeStanzas) {
+            lastWholeStanzas = wholeStanzas
+            updateStageShow()
+        }
         sendData(STAGE, { channel: "OUT" })
         // sendData(STAGE, { channel: "SLIDES" }, true)
         // send(STAGE, ["OUTPUTS"], data)
@@ -238,7 +246,7 @@ export function storeSubscriber() {
                 if (!currentData) return
 
                 if (!currentData.settings.resolution?.width) currentData.settings.resolution = { width: 1920, height: 1080 }
-                return currentData
+                return getClientLayout(currentData)
             })
         )
     })

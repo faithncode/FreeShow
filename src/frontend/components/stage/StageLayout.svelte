@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, setContext } from "svelte"
-    import { activePage, activeStage, allOutputs, currentOutputSettings, outputs, settingsTab, showStanzaMenu, stageMessage, stageShows, toggleOutputEnabled } from "../../stores"
+    import { activePage, activeStage, allOutputs, currentOutputSettings, currentWindow, outputs, settingsTab, showStanzaMenu, stageMessage, stageShows, styles, toggleOutputEnabled } from "../../stores"
     import StageMessage from "../../../common/StageMessage.svelte"
     import { applyStageText } from "../../../common/stanza"
     import { getAccess } from "../../utils/profile"
@@ -10,6 +10,7 @@
     import { history } from "../helpers/history"
     import Icon from "../helpers/Icon.svelte"
     import { enableStageOutput, getStageOutputId, getStageResolution } from "../helpers/output"
+    import { isWholeStanzas } from "../helpers/showActions"
     import { getStyles } from "../helpers/style"
     import T from "../helpers/T.svelte"
     import FloatingInputs from "../input/FloatingInputs.svelte"
@@ -117,8 +118,12 @@
     $: currentOutput = $outputs[outputId] || $allOutputs[outputId] || {}
     $: backgroundColor = currentOutput.transparent ? "transparent" : layout.settings?.color || "#000000"
 
+    // the main screen goes stanza by stanza, so the stage would miss the other slides
+    $: mainWholeStanza = isWholeStanzas($currentWindow === "output" ? $allOutputs : $outputs, $styles)
+    $: textSettings = mainWholeStanza ? { ...layout?.settings, wholeStanza: true } : layout?.settings
+
     // shown as it is in the editor, so the boxes can still be changed
-    $: stageItems = edit && !readOnly ? getSortedStageItems(stageLayoutId, $stageShows) : getSortedStageItems(stageLayoutId, $stageShows).map((item) => applyStageText(item, layout?.settings))
+    $: stageItems = edit && !readOnly ? getSortedStageItems(stageLayoutId, $stageShows) : getSortedStageItems(stageLayoutId, $stageShows).map((item) => applyStageText(item, textSettings))
 
     $: stageLineFilter = (() => {
         if (!stageItems) return "both"

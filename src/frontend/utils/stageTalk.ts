@@ -10,7 +10,7 @@ import { checkWindowCapture, getFirstOutput } from "../components/helpers/output
 import { getCurrentProjectIndexes, getProjectItems } from "../components/helpers/projectProgress"
 import { getGroupName, getLayoutRef } from "../components/helpers/show"
 import { _show } from "../components/helpers/shows"
-import { getCustomStageLabel } from "../components/stage/stage"
+import { getClientLayout, getCustomStageLabel } from "../components/stage/stage"
 import { stageNext, stageSync } from "../components/stage/stageRequests"
 import { actions, activeProject, activeShow, events, groups, media, metronome, metronomeTimer, outputs, projects, showsCache, stageContext, stageMessage, stageShows, timeFormat, timers, variables } from "../stores"
 import { connections } from "./../stores"
@@ -125,7 +125,7 @@ export const receiveSTAGE = {
             if (item.type === "media") sendMediaData(item.src)
         })
 
-        return layout
+        return getClientLayout(layout)
     },
 
     OUT: (data: any, connectionId: string = "") => {
