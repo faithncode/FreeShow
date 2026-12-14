@@ -28,7 +28,7 @@ import { setRandomValue } from "../helpers/randomValue"
 import { loadShows, setShow } from "../helpers/setShow"
 import { getLabelId, getLayoutRef } from "../helpers/show"
 import { getSongRefs } from "../stage/stanzaRefs"
-import { findStanzaByKey, getStanzaId, getStanzaInfos, VERSE_KEYS } from "../../../common/stanza"
+import { findStanzaByKey, getStanzaId, getStanzaInfos, pickNextIndex, VERSE_KEYS } from "../../../common/stanza"
 import { playNextGroup, selectProjectShow, updateOut } from "../helpers/showActions"
 import { _show } from "../helpers/shows"
 import { VideoPlayer } from "../media/video/videoPlayer"
@@ -225,7 +225,11 @@ export function jumpStanzaAction(data: { key?: string; index?: number }) {
     let targetIndex = data.index ?? -1
 
     if (targetIndex < 0 && data.key) {
-        targetIndex = findStanzaIndexByKey(data.key, currentShowId, showRef)
+        const first = findStanzaIndexByKey(data.key, currentShowId, showRef)
+        // the next time that stanza comes
+        const places = showRef.map((_, i) => i).filter((i) => showRef[i].id === showRef[first]?.id && !showRef[i].data?.disabled)
+        const current = outSlide?.id === currentShowId ? (outSlide.index ?? -1) : -1
+        targetIndex = places.length ? pickNextIndex(places, current) : first
     }
 
     if (targetIndex >= 0 && targetIndex < showRef.length) {

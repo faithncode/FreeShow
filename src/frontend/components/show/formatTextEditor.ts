@@ -1,3 +1,4 @@
+import { fixLineBreaks } from "../../../common/stanza"
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Chords, Item, Line, Show, Slide, SlideData } from "../../../types/Show"
@@ -12,6 +13,7 @@ import { getGlobalGroup } from "../helpers/show"
 import { _show } from "../helpers/shows"
 
 export function formatText(text: string, showId = "", itemIndex = 0) {
+    text = fixLineBreaks(text)
     if (!showId) showId = get(activeShow)?.id || ""
     const show: Show = clone(_show(showId).get())
     if (!show) return

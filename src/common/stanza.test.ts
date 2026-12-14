@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { applyStageText, filterLines, findStanzaByKey, getStanzaId, getStanzaIndexes, getStanzaInfos, getStanzaRefs, getStanzaStep, joinStanzaItems, joinStanzas } from "./stanza"
+import { findKeyIndex, getSlideKey, applyStageText, filterLines, fixLineBreaks, getStanzaUses, findStanzaByKey, getStanzaId, getStanzaIndexes, getStanzaInfos, getStanzaRefs, getStanzaStep, joinStanzaItems, joinStanzas } from "./stanza"
 
 const parent = (id: string, layoutIndex: number, key = "") => ({ type: "parent", id, index: layoutIndex, layoutIndex, data: key ? { actions: { slide_shortcut: { key } } } : {} })
 const child = (id: string, layoutIndex: number, parentId: string, parentIndex: number) => ({ type: "child", id, layoutIndex, parent: { id: parentId, layoutIndex: parentIndex } })
@@ -121,3 +121,40 @@ describe("whole stanzas on the main screen", () => {
         expect(values(joinStanzaItems([[{ type: "media" }], [item("2")]])[1])).toEqual(["2"])
     })
 })
+
+describe("pasted text and repeats", () => {
+    it("has the line breaks of Word and Pages", () => {
+        expect(fixLineBreaks("a\u2028b\vc\r\nd\re\n\nf")).toBe("a\nb\nc\nd\ne\n\nf")
+    })
+    it("has every time a stanza is used", () => {
+        const refs: any[] = [parent("a", 0), child("a2", 1, "a", 0), parent("c", 2), parent("a", 3), child("a2", 4, "a", 3), parent("c", 5), parent("c", 6)]
+        expect(getStanzaUses(refs).map((use) => use.map((ref) => ref.layoutIndex))).toEqual([[0, 1], [2], [3, 4], [5], [6]])
+    })
+})
+
+describe("keys of a stanza that comes again", () => {
+    // verse (two slides), chorus, verse, chorus: only the first ones have a key set
+    const key = (k: string) => ({ actions: { slide_shortcut: { key: k } } })
+    const refs = [{ id: "v", data: key("q") }, { id: "v2", data: {} }, { id: "c", data: key("a") }, { id: "v", data: {} }, { id: "v2", data: {} }, { id: "c", data: {} }]
+
+    it("is on every time", () => {
+        expect(refs.map((_, i) => getSlideKey(refs, i))).toEqual(["q", "", "a", "q", "", "a"])
+    })
+
+    it("goes to the next time it comes", () => {
+        expect(findKeyIndex(refs, "a", -1)).toBe(2)
+        expect(findKeyIndex(refs, "a", 2)).toBe(5)
+        expect(findKeyIndex(refs, "q", 2)).toBe(3)
+        expect(findKeyIndex(refs, "Q", 0)).toBe(3)
+    })
+
+    it("goes back to the closest one when it does not come again", () => {
+        expect(findKeyIndex(refs, "q", 5)).toBe(3)
+        expect(findKeyIndex(refs, "a", 5)).toBe(2)
+        // in the middle of the last one: to its start
+        expect(findKeyIndex(refs, "q", 4)).toBe(3)
+        expect(findKeyIndex([refs[0]!], "q", 0)).toBe(0)
+        expect(findKeyIndex(refs, "z", 0)).toBe(-1)
+    })
+})
+

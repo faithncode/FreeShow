@@ -98,8 +98,11 @@ Quick lyrics, clipboard and text files use the same keys as the numpad and phone
 **Both / தமிழ் / Tanglish** at the top changes the text on the buttons. The options button next to it (also in Settings > Connection > **Stanza text**) has:
 
 - **Stage monitor text**: "Whole stanza at a time" shows all the lines of the stanza. The stage monitor only changes at the next stanza, also while the Mac Studio goes through it two lines at a time. The next slide text becomes the next unseen stanza.
+- **Next stanza on stage** follows the order of the song (its layout): a chorus that comes back is next again, in the next unseen box and with the next button. Going back to repeat something does not change what comes next.
 - **Stage monitor language**: both, Tamil or Tanglish.
+- **Show repeated stanzas, in the order of the song**: a verse or chorus that comes back gets its own button each time (on by default). Turn it off to have one button for each different stanza. The slides always have all of them.
 - **Whole stanza on the main screen**: shows all the slides of a stanza as one, also when the song has two lines on each slide. Next and previous go to the next and previous stanza, and text that does not fit is made smaller. There is one switch for each output (also in Settings > Outputs). It works without linking, and the song itself is not changed.
+- **Lines on each stanza button**: show only the first lines of each stanza, as many as you like. 0 shows all of it (two lines in the small list).
 - **Mark what is on the main screen**: turn it off to hide the "Main screen" label and border on the stanza buttons. Next unseen and On stage are still marked.
 
 These are only used on that computer, for all its stage layouts. The layouts themselves are not changed, and "As in the stage layout" goes back. The stage editor always shows the layout as it was made. A song with only one stanza still goes slide by slide.
@@ -148,3 +151,15 @@ This version never updates by itself and does not ask to, as the official FreeSh
 - **Can't reach the main computer**: same network? Guest Wi-Fi often blocks computers from each other. On the Mac Studio, allow FreeShow in System Settings > Network > Firewall, and Privacy & Security > Local Network on both.
 - **Wrong code**: the code is on the main computer. It only changes when someone presses refresh there. After five wrong codes it waits a minute.
 - **Another computer is already linked**: only one computer can be linked at a time.
+
+## Arrangement bar
+
+Above the slides of a song: its **groups**, and below them the order of the chosen **arrangement** (a layout).
+
+- Click a group to add it at the end, or drag it to the place it should go.
+- Drag in the arrangement to change the order. Remove one with ✕, or drag it up to the groups.
+- **New arrangement** makes a copy to change, so the first one can stay as it is.
+- The slides, main screen and stage monitor follow the arrangement.
+- The list button next to the song name hides the bar.
+- A stanza's key shows every time it comes. Pressing it goes to the next time after the current slide, or the closest earlier one if it does not come again.
+- Pasted lyrics: a stanza written again (a capital letter or comma does not matter) is that same stanza again, with one group and one key. A repeated verse stays a verse; mark any one copy and all copies have the mark.

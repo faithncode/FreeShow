@@ -1,6 +1,7 @@
 <script lang="ts">
     import { uid } from "uid"
     import { ShowObj } from "../../../../classes/Show"
+    import { fixLineBreaks } from "../../../../../common/stanza"
     import { convertText, getQuickExample, trimNameFromString } from "../../../../converters/txt"
     import { activePopup, activeProject, activeShow, autoShortcuts, categories, drawerTabsData, formatNewShow, quickTextCache, shows, special, splitLines } from "../../../../stores"
     import { newToast } from "../../../../utils/common"
@@ -23,6 +24,8 @@
 
     const changeValue = (e: any, key = "text") => {
         values[key] = e.target?.value || e.detail || ""
+        // pasted from Word or Pages: show the lines as they will be
+        if (key === "text") values.text = fixLineBreaks(values.text)
 
         // store text if popup is closed
         quickTextCache.set({ name: values.name, text: values.text })
@@ -231,7 +234,7 @@
 
     {#if showMore}
         <List top={5}>
-            <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups !== false} defaultValue={true} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
+            <MaterialToggleSwitch label="create_show.auto_groups" checked={$special.autoGroups === true} defaultValue={false} on:change={(e) => special.set({ ...$special, autoGroups: e.detail })} />
             <MaterialToggleSwitch label="create_show.format_new_show" checked={$formatNewShow} defaultValue={false} on:change={(e) => formatNewShow.set(e.detail)} />
             <MaterialNumberInput label="create_show.split_lines" value={$splitLines} max={100} on:change={(e) => splitLines.set(e.detail)} hideWhenZero />
             <MaterialToggleSwitch label="create_show.auto_shortcuts" checked={$autoShortcuts} defaultValue={true} on:change={(e) => autoShortcuts.set(e.detail)} />

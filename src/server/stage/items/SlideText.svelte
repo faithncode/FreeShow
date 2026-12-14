@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Item, LayoutRef, Line, OutSlide } from "../../../types/Show"
+    import { advanceMark, getStanzaRefs, getUpcomingStanza } from "../../../common/stanza"
     import { getStyleResolution } from "../../common/util/getStyleResolution"
     import { clone } from "../../common/util/helpers"
     import Main from "../components/Main.svelte"
@@ -208,9 +209,6 @@
     function getGroupParentId(ref: LayoutRef): string | null {
         return ref.type === "child" ? (ref.parent?.id || null) : ref.id
     }
-    function getGroupParentLayoutIndex(ref: LayoutRef): number {
-        return ref.type === "child" ? (ref.parent?.layoutIndex ?? ref.layoutIndex) : ref.layoutIndex
-    }
 
     // ── Mode 2: all group lines merged, current highlighted ──────────────────
     function getGroupSlideItems(refs: LayoutRef[], activeRefId: string | null, activeIndex: number | null, filter: string) {
@@ -297,17 +295,17 @@
 
     function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[]): number {
         if (!showId) return furthest
-        if (showId !== lastTrackShowId) {
+        // it starts again when the order of the song is changed, as it is a place in that order
+        const song = `${showId}:${refList.map((r) => r.id).join()}`
+        if (song !== lastTrackShowId) {
             furthest = -1
-            lastTrackShowId = showId
+            lastTrackShowId = song
         }
 
         const groupId = idx !== null && idx !== undefined && refList[idx] ? getGroupParentId(refList[idx]) : null
         if (!groupId) return furthest
 
-        const order = getGroupParentLayoutIndex(refList.find((r) => getGroupParentId(r) === groupId)!)
-        const first = Math.min(...refList.map((r) => getGroupParentLayoutIndex(r)))
-        return order === first ? order : Math.max(furthest, order)
+        return advanceMark(refList, furthest, groupId, idx!)
     }
     // ── Mode 1: next unseen stanza (separate box) ─────────────────────────────
     // "Stanza" = a whole GROUP (e.g. Verse 2), not a single slide within a group.
@@ -318,42 +316,14 @@
         if (!refList.length) return []
         const previewLines = stageItem?.nextStanzaLines ?? 2
 
-        const currentGroupId = activeIndex !== null && refList[activeIndex] ? getGroupParentId(refList[activeIndex]) : null
-
-        const groupMap = new Map<string, { layoutIndex: number }>()
-        refList.forEach((ref) => {
-            const gId = getGroupParentId(ref)
-            const gLI = getGroupParentLayoutIndex(ref)
-            if (gId && !groupMap.has(gId)) groupMap.set(gId, { layoutIndex: gLI })
-        })
-        const sortedGroups = [...groupMap.entries()].sort((a, b) => a[1].layoutIndex - b[1].layoutIndex)
-
         // Single-group fallback: no meaningful "next group" → show next slide instead
         if (!requestedGroupId && isSingleGroupShow(refList)) {
             return getNextSlideItems(refList, activeIndex, filter, previewLines)
         }
 
-        let nextGroupId: string | null = requestedGroupId
-        // Forward: find next unseen group after current
-        for (const [gId, { layoutIndex }] of sortedGroups) {
-            if (nextGroupId) break
-            if (gId === currentGroupId) continue
-            if (layoutIndex <= mark) continue
-            nextGroupId = gId; break
-        }
-        // Cyclic: wrap from beginning
-        if (!nextGroupId) {
-            for (const [gId] of sortedGroups) {
-                if (gId === currentGroupId) continue
-                nextGroupId = gId; break
-            }
-        }
-        if (!nextGroupId) return []
-
-        // All slides within that next group, in order
-        const nextGroupRefs = refList
-            .filter((ref) => getGroupParentId(ref) === nextGroupId)
-            .sort((a, b) => a.layoutIndex - b.layoutIndex)
+        // the requested one, otherwise the next in the order of the song
+        const nextGroupRefs = requestedGroupId ? getStanzaRefs(refList, requestedGroupId) : getUpcomingStanza(refList, mark, activeIndex ?? -1)?.refs || []
+        if (!nextGroupRefs.length) return []
 
         // Collect lines from slides (up to previewLines total)
         let oneItem: Item | null = null

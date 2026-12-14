@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSlideKey } from "../../../common/stanza"
     import type { Output } from "../../../types/Output"
     import type { Show, Slide } from "../../../types/Show"
     import { activeShow, groups, outputs, showsCache, special, templates } from "../../stores"
@@ -26,9 +27,13 @@
     // highlight slide shortcut or next group shortcut
     $: shortcut = getNextShortcut(actions, currentShow, getFirstActiveOutput($outputs))
 
-    function getNextShortcut(actions: any, show: Show, output?: Output & { id: string }): { value: string; type: "slide" | "dynamic" } | null {
+    function getNextShortcut(actions: any, show: Show, output?: Output & { id: string }): { value: string; type: "slide" | "repeat" | "dynamic" } | null {
         // slide shortcut
         if (actions.slide_shortcut?.key) return { value: actions.slide_shortcut.key, type: "slide" }
+
+        // the same stanza again in the arrangement
+        const repeatKey = templateId ? "" : getSlideKey(getLayoutRef(showId), index)
+        if (repeatKey) return { value: repeatKey, type: "repeat" }
 
         // don't show group shortcut
         if (!$special.groupShortcutPreview) return null
@@ -151,6 +156,11 @@
         <div class="button white" style="border: 1px solid var(--secondary);">
             {#if shortcut.type === "slide"}
                 <Button style="padding: 3px;" title={translateText("actions.remove: actions.play_with_shortcut")} {zoom} on:click={() => changeAction("slide_shortcut")} redHover>
+                    <p style="font-weight: bold;text-transform: capitalize;padding: 0 4px;font-size: 1.2em;">{shortcut.value}</p>
+                </Button>
+            {:else if shortcut.type === "repeat"}
+                <!-- it is changed where it was set -->
+                <Button style="padding: 3px;" {zoom}>
                     <p style="font-weight: bold;text-transform: capitalize;padding: 0 4px;font-size: 1.2em;">{shortcut.value}</p>
                 </Button>
             {:else}

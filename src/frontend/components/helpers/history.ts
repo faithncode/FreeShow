@@ -370,7 +370,7 @@ export const redo = () => {
 // },
 
 // change outputted slide indexes when show layout changes, so it reflects the new layout slides position correctly
-function updateOutputSlideIndexes(showId: string | undefined, layoutId: string, prevRef: any[], newRef: any[]) {
+export function updateOutputSlideIndexes(showId: string | undefined, layoutId: string, prevRef: any[], newRef: any[]) {
     if (!showId || !prevRef.length || !newRef.length) return
 
     outputs.update((a) => {

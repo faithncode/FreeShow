@@ -64,6 +64,79 @@ export function getStanzaRefs<T extends Ref>(refs: T[], stanzaId: string): T[] {
     return all.filter((ref) => getStart(ref) === getStart(all[0]))
 }
 
+// every time a stanza is used in the song, in order (a repeated chorus is there several times)
+export function getStanzaUses<T extends Ref>(refs: T[]): T[][] {
+    const uses = new Map<number, T[]>()
+    refs.forEach((ref) => {
+        const start = getStanzaStart(ref)
+        uses.set(start, [...(uses.get(start) || []), ref])
+    })
+    return [...uses.values()]
+}
+
+// NEXT STANZA (stage)
+// follows the order of the song (its layout), so a repeated chorus is next again
+
+const getUseList = <T extends Ref>(refs: T[]) => getStanzaUses(refs).map((use) => ({ id: getStanzaId(use[0]) || "", start: getStanzaStart(use[0]), refs: use }))
+
+// where the stanza of a slide starts
+export const getUseStart = (refs: Ref[], index: number) => (refs[index] ? getStanzaStart(refs[index]) : -1)
+
+/**
+ * "mark" is where the song has got to, as the start of that stanza in the song.
+ * "index" is the slide that was reached, if known. Keys and buttons go to the first time a stanza is used,
+ * so an earlier one that is also next in the song counts as the next one. Going back to repeat something does not move it.
+ */
+export function advanceMark<T extends Ref>(refs: T[], mark: number, groupId: string | null, index?: number): number {
+    if (!groupId) return mark
+    const uses = getUseList(refs)
+    const at = uses.findIndex((a) => a.start === mark)
+
+    // further on in the song
+    const reached = index === undefined ? -1 : uses.findIndex((a) => a.id === groupId && a.refs.includes(refs[index]!))
+    if (reached > at) return uses[reached]!.start
+
+    if (uses[at]?.id === groupId) return mark
+    if (uses[at + 1]?.id === groupId) return uses[at + 1]!.start
+    // the song is started again
+    if (uses[0]?.id === groupId) return uses[0].start
+
+    return uses.slice(at + 1).find((a) => a.id === groupId)?.start ?? mark
+}
+
+// the stanza after the one reached, otherwise from the beginning again
+export function getUpcomingStanza<T extends Ref>(refs: T[], mark: number, fromIndex: number) {
+    const current = getStanzaId(refs[fromIndex])
+    const uses = getUseList(refs).filter((a) => a.id && a.id !== current && a.refs.some((ref) => !ref.data?.disabled))
+    return uses.find((a) => a.start > mark) || uses[0] || null
+}
+
+// KEYS IN THE SONG'S ORDER
+
+const getOwnKey = (ref: Ref | undefined) => String(ref?.data?.actions?.slide_shortcut?.key || "").toLowerCase()
+
+// the key of a slide: its own, otherwise the one the same slide has another place in the song
+export function getSlideKey(refs: Ref[], index: number): string {
+    if (!refs[index]) return ""
+    return getOwnKey(refs[index]) || getOwnKey(refs.find((ref) => ref.id === refs[index]!.id && getOwnKey(ref)))
+}
+
+// the next place after the current one, otherwise the closest one before it
+export function pickNextIndex(places: number[], current: number): number {
+    const next = places.find((i) => i > current)
+    const previous = [...places].reverse().find((i) => i < current)
+    return next ?? previous ?? places[0] ?? -1
+}
+
+// where a key press goes, -1 if no slide has the key
+export function findKeyIndex(refs: Ref[], key: string, current: number): number {
+    const lower = key.toLowerCase()
+    if (!lower) return -1
+
+    const places = refs.map((_, i) => i).filter((i) => !refs[i]!.data?.disabled && getSlideKey(refs, i) === lower)
+    return pickNextIndex(places, current)
+}
+
 // MAIN SCREEN
 
 const getStanzaStart = (ref: Ref) => (ref.type === "child" ? ref.parent?.layoutIndex : ref.layoutIndex) ?? -1
@@ -148,6 +221,11 @@ export function applyStageText<T extends { [key: string]: any }>(item: T, settin
     }
     return newItem
 }
+
+// PASTED TEXT
+
+// Word, Pages and Google Docs have their own characters for a new line, these would make the whole stanza one line
+export const fixLineBreaks = (text: string) => text.replace(/\r\n?|[\v\u0085\u2028\u2029]/g, "\n").replace(/\f/g, "\n\n")
 
 // LABELS AND KEYS
 

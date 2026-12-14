@@ -107,7 +107,8 @@ export function findPatterns(sections: string[], autoGroups: boolean) {
         }
 
         // 2. Single-line Section Breaks
-        if (lines.length === 1 && !rawName.includes(" ") && !trimmedFirstLine.match(/^\[#\d+/)) {
+        // only when guessing: otherwise a lone word like "Hallelujah" is lyrics
+        if (autoGroups && lines.length === 1 && !rawName.includes(" ") && !trimmedFirstLine.match(/^\[#\d+/)) {
             passedInstrumentalBreak = true
             return rawName.toLowerCase()
         }

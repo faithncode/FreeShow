@@ -5,6 +5,10 @@
 // Nothing here changes the main screen. It all ends when the main screen reaches the same stanza,
 // when synced manually, or when the singer has been idle, and it never changes the point the main screen has reached.
 
+import { advanceMark, getUpcomingStanza, getUseStart } from "../../../common/stanza"
+
+export { advanceMark }
+
 export type StageRequest = {
     showId: string
     groupId: string
@@ -31,34 +35,12 @@ export type NextStanza = { groupId: string; layoutIndex: number; bySlide?: boole
 export const IDLE_SYNC_MS = 20000
 
 const getGroupId = (ref: SlideRef | undefined) => (ref ? (ref.type === "child" ? ref.parent?.id : ref.id) || null : null)
-const getGroupOrder = (ref: SlideRef) => (ref.type === "child" ? ref.parent?.layoutIndex : undefined) ?? ref.layoutIndex ?? 0
 
-// stanzas in song order
-function getGroups(refs: SlideRef[]) {
-    const groups = new Map<string, number>()
-    refs.forEach((ref) => {
-        const groupId = getGroupId(ref)
-        if (groupId && !groups.has(groupId)) groups.set(groupId, getGroupOrder(ref))
-    })
-    return [...groups].map(([id, order]) => ({ id, order })).sort((a, b) => a.order - b.order)
-}
-
-// "mark" is the furthest point reached in the song: going back (like to a chorus) does not move it,
-// only the first stanza starts the song again
-export function advanceMark(refs: SlideRef[], mark: number, groupId: string | null): number {
-    const groups = getGroups(refs)
-    const order = groups.find((a) => a.id === groupId)?.order
-    if (order === undefined) return mark
-
-    return order === groups[0].order ? order : Math.max(mark, order)
-}
-
-// the same choice as the "next unseen" box makes (see SlideText.svelte):
-// the stanza after the furthest one reached, otherwise from the beginning again
+// the same choice as the "next unseen" box makes (see SlideText.svelte)
 export function getNextStanza(refs: SlideRef[], mark: number, fromIndex: number): NextStanza {
-    const groups = getGroups(refs)
+    const groupIds = new Set(refs.map(getGroupId).filter(Boolean))
 
-    if (groups.length === 1) {
+    if (groupIds.size === 1) {
         const enabledFrom = (index: number) => {
             while (refs[index]?.data?.disabled) index++
             return index
@@ -67,14 +49,13 @@ export function getNextStanza(refs: SlideRef[], mark: number, fromIndex: number)
         let index = enabledFrom(fromIndex + 1)
         if (!refs[index]) index = enabledFrom(0)
 
-        return refs[index] && index !== fromIndex ? { groupId: groups[0].id, layoutIndex: index, bySlide: true } : null
+        return refs[index] && index !== fromIndex ? { groupId: [...groupIds][0]!, layoutIndex: index, bySlide: true } : null
     }
 
-    const currentGroupId = getGroupId(refs[fromIndex])
-    const target = groups.find((a) => a.order > mark && a.id !== currentGroupId) || groups.find((a) => a.id !== currentGroupId)
+    const target = getUpcomingStanza(refs as any[], mark, fromIndex)
     if (!target) return null
 
-    return { groupId: target.id, layoutIndex: refs.findIndex((a) => getGroupId(a) === target.id) }
+    return { groupId: target.id, layoutIndex: refs.indexOf(target.refs[0]) }
 }
 
 export function isRequestSynced(request: Pick<StageRequest, "showId" | "groupId" | "layoutIndex" | "bySlide">, live: LiveStanza): boolean {
@@ -109,15 +90,20 @@ export function createStageRequests(options: Options) {
 
     // furthest stanza reached on the main screen
     let mainMark = -1
-    let markShowId = ""
+    let markSong = ""
 
     function trackMain(live: LiveStanza) {
         if (!live) return
-        if (live.showId !== markShowId) {
+        // the mark is a place in the order of the song, so it starts again when that order is changed
+        const song = `${live.showId}:${live.refs.map((a) => a.id).join()}`
+        if (song !== markSong) {
+            // where the stage was ahead to is not the same place anymore
+            const changedOrder = markSong.startsWith(`${live.showId}:`)
             mainMark = -1
-            markShowId = live.showId
+            markSong = song
+            if (changedOrder && current) sync()
         }
-        mainMark = advanceMark(live.refs, mainMark, live.groupId)
+        mainMark = advanceMark(live.refs, mainMark, live.groupId, live.index)
     }
 
     function update(request: StageRequest) {
@@ -156,7 +142,7 @@ export function createStageRequests(options: Options) {
         if (!current || current.state === "live") return
 
         const live = options.getLive() || options.getContext?.() || null
-        const mark = live ? advanceMark(live.refs, current.mark ?? mainMark, current.groupId) : current.mark
+        const mark = live ? advanceMark(live.refs, current.mark ?? mainMark, current.groupId, current.layoutIndex) : current.mark
 
         update({ ...current, state: "live", held: undefined, mark })
     }
@@ -197,16 +183,18 @@ export function createStageRequests(options: Options) {
 
             // with nothing on the main screen the song that is open is used
             const onMain = options.getLive()
+            trackMain(onMain)
             const live = onMain || options.getContext?.() || null
             if (!live) return
 
             const mark = current?.mark ?? mainMark
             const target = getNextStanza(live.refs, mark, getStageIndex() ?? live.index)
             if (!target) return
-            // gone all the way round to what is on the main screen
-            if (onMain && isRequestSynced({ ...target, showId: live.showId }, live)) return sync()
+            // gone all the way round to what is on the main screen (a chorus that comes again later is not the same)
+            const isMain = target.bySlide ? live.index === target.layoutIndex : getUseStart(live.refs, target.layoutIndex) === getUseStart(live.refs, live.index)
+            if (onMain && isMain) return sync()
 
-            update({ ...target, showId: live.showId, state: "live", mark: advanceMark(live.refs, mark, target.groupId) })
+            update({ ...target, showId: live.showId, state: "live", mark: advanceMark(live.refs, mark, target.groupId, target.layoutIndex) })
         },
         sync,
         outputChanged() {
@@ -216,7 +204,9 @@ export function createStageRequests(options: Options) {
             if (!current || !live) return
             // the main screen is back: the idle time counts again
             if (idlePaused) touch()
-            if (isRequestSynced(current, live)) return sync()
+            // the stage can be a whole repeat ahead, on a chorus the main screen only has the first time of
+            const isRepeatAhead = current.state === "live" && (current.mark ?? -1) > mainMark && getUseStart(live.refs, current.layoutIndex) === current.mark
+            if (isRequestSynced(current, live) && !isRepeatAhead) return sync()
 
             // the main screen reached the stanza that was held on stage
             if (current.held !== undefined && getGroupId(live.refs[current.held]) === live.groupId) update({ ...current, held: undefined })

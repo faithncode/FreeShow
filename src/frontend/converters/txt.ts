@@ -1,7 +1,7 @@
 import { get } from "svelte/store"
 import { uid } from "uid"
 import type { Chords, Item, Show, Slide, SlideData } from "../../types/Show"
-import { getKeyType, getLabelLine, getStanzaInfos } from "../../common/stanza"
+import { fixLineBreaks, getKeyType, getLabelLine, getStanzaInfos } from "../../common/stanza"
 import { ShowObj } from "../classes/Show"
 import { getItemText, getSlideText } from "../components/edit/scripts/textStyle"
 import { clone } from "../components/helpers/array"
@@ -52,7 +52,8 @@ export function convertTexts(files: { content: string; name?: string; extension?
 export function convertText({ name = "", origin = "", category = null, text, noFormatting = false, returnData = false, open = true, autoAssignShortcuts = false }: any) {
     // remove empty spaces (as groups [] should be used for empty slides)
     // in "Text edit" spaces can be used to create empty "child" slides
-    text = text.replaceAll("\r", "").replaceAll("\n \n", "\n\n")
+    // a line with only spaces or tabs is an empty line
+    text = fixLineBreaks(text).replace(/^[^\S\n]+$/gm, "")
 
     // extract any trailing URL
     let source = ""
@@ -182,7 +183,8 @@ export function convertText({ name = "", origin = "", category = null, text, noF
         hotkeys.reverse().forEach(([index, key]) => sectionHotkeyMap.set(index > i ? index - 1 : index, key))
     }
 
-    const autoGroups: boolean = get(special).autoGroups !== false
+    // guessing is only done when turned on: otherwise it is a verse until it is marked, like with <a>, <s>, <b> or [Chorus]
+    const autoGroups: boolean = get(special).autoGroups === true
     // find chorus phrase
     const patterns = findPatterns(sections, autoGroups)
     sections = patterns.sections
@@ -196,7 +198,7 @@ export function convertText({ name = "", origin = "", category = null, text, noF
         const type = hasLabel(item.text) ? "" : getKeyType(hotkey)
         return { ...item, type: type || item.type, hotkey }
     })
-    labeled = checkRepeats(labeled)
+    labeled = checkRepeats(markSungAgain(labeled, autoGroups))
 
     if (!name) name = plainTextMetadata.title || trimNameFromString(labeled[0]?.text)
 
@@ -574,7 +576,8 @@ function createSlides(labeled: { type: string; text: string; hotkey?: string }[]
 
         const firstLine = a.text.trim().split("\n")[0]?.trim() || ""
         // a hotkey starts a new group as well, it's not more of the one before
-        const hasTextGroup: boolean = isHeaderLine(firstLine, true) || !!(a as any).hotkey
+        // without guessing, an empty line starts a new stanza, so a label or <a> only covers its own
+        const hasTextGroup: boolean = !autoGroups || isHeaderLine(firstLine, true) || !!(a as any).hotkey || !!(a as any).newStanza
 
         if (id) {
             if (activeGroup && !hasTextGroup) return
@@ -594,11 +597,6 @@ function createSlides(labeled: { type: string; text: string; hotkey?: string }[]
         // stored[a.type].push({ id, text })
 
         let group = activeGroup && !hasTextGroup ? null : a.type
-        if (!autoGroups && !hasTextGroup && group) {
-            const matched = findGroupMatch(group)
-            if (matched) group = matched
-            else group = "verse"
-        }
         const color: string | null = null
 
         // split slide notes from text ("---")
@@ -787,6 +785,74 @@ function linesToItems(lines: string) {
     const items: Item[] = linesToTextboxes(slideLines)
 
     return items
+}
+
+/**
+ * In a song with labels, the lines after a label belong to it, also after an empty line.
+ * But a stanza copied out again is sung again, and what comes after that is something new (like a tag at the end).
+ */
+function markSungAgain(labeled: { type: string; text: string; hotkey?: string; newStanza?: boolean }[], autoGroups: boolean) {
+    const isLabelled = (a: { text: string; hotkey?: string }) => !!a.hotkey || isHeaderLine(a.text.trim().split("\n")[0]?.trim() || "", true)
+    // the words only, so a capital letter or a comma does not make it another stanza
+    const words = (a: { text: string }) => {
+        const lines = a.text.trim().split("\n")
+        if (isHeaderLine(lines[0]?.trim() || "", true)) lines.shift()
+        return lines
+            .join(" ")
+            .replace(/[xх][0-9]+\s*$/i, "")
+            .toLowerCase()
+            .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+            .trim()
+    }
+
+    const lineCount = (a: { text: string }) => a.text.trim().split("\n").length
+
+    // without guessing, a mark on any copy of a stanza is the mark of all of them, also the ones above it
+    const marked = new Map<string, (typeof labeled)[number]>()
+    if (!autoGroups) labeled.filter(isLabelled).forEach((item) => words(item) && !marked.has(words(item)) && marked.set(words(item), item))
+
+    // "x2" is about this copy, not the stanza
+    const times = /\s*[xх][0-9]+\s*$/i
+    const sameAs = (stanza: (typeof labeled)[number], item: (typeof labeled)[number]) => {
+        const own = item.text.trim().match(times)?.[0].trim()
+        return { ...stanza, text: stanza.text.trim().replace(times, "") + (own ? `\n${own}` : ""), newStanza: true }
+    }
+
+    const seen = new Map<string, (typeof labeled)[number]>()
+    let labelFound = false
+    let repeated: (typeof labeled)[number] | null = null
+
+    return labeled.map((item) => {
+        const key = words(item)
+
+        if (isLabelled(item)) {
+            labelFound = true
+            repeated = null
+        } else if (key) {
+            const first = seen.get(key)
+            if (first) {
+                repeated = first
+                return sameAs(first, item)
+            }
+            const mark = marked.get(key)
+            if (mark) {
+                seen.set(key, mark)
+                return sameAs(mark, item)
+            }
+        }
+
+        if (!isLabelled(item) && labelFound && key) {
+            if (repeated) {
+                if (!autoGroups) return { ...item, type: "verse", newStanza: true }
+                // a short one after it is a tag, the guess of what it is can't be trusted there
+                const isTag = item.type === repeated.type || lineCount(item) <= lineCount(repeated) / 2
+                return { ...item, type: isTag ? "tag" : item.type, newStanza: true }
+            }
+        }
+
+        if (key && !seen.has(key)) seen.set(key, item)
+        return item
+    })
 }
 
 function checkRepeats(labeled: { type: string; text: string }[]) {

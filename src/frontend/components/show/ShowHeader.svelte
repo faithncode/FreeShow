@@ -15,6 +15,7 @@
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import MaterialDropdown from "../inputs/MaterialDropdown.svelte"
+    import ArrangementBar from "./ArrangementBar.svelte"
 
     export let showId: string
     export let hideOptions = false
@@ -153,6 +154,10 @@
     $: layoutSlides = layouts?.[activeLayout]?.slides || []
     $: disabledLayouts = !layoutSlides.length || isLocked || !layoutSlides.some((a) => a && currentShow?.slides?.[a.id]?.group && currentShow?.slides?.[a.id]?.group !== ".")
 
+    // groups and arrangement order above the slides
+    $: hasGroups = Object.values(currentShow?.slides || {}).some((a) => a.group && a.group !== ".")
+    $: showArrangement = $special.arrangementBar !== false && !$focusMode && hasGroups
+
     // TEMPLATE
 
     $: referenceType = currentShow?.reference?.type
@@ -167,6 +172,7 @@
 
 <svelte:window on:mousedown={mousedown} />
 
+<div class="top">
 <div class="header context #default" class:shadow={listScrollY > 0} class:focusMode={$focusMode}>
     <div class="name-notes" data-title={currentShow?.name}>
         <div class="name">
@@ -220,6 +226,12 @@
             <!-- <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;" title="actions.zoom" on:click={() => }>
             <Icon size={0.9} id="zoomIn" white />
         </MaterialButton> -->
+
+            {#if hasGroups}
+                <MaterialButton style="width: 32px;height: 100%;padding: 0.3em 0.5em;" title="show.arrangement_bar" on:click={() => special.update((a) => ({ ...a, arrangementBar: a.arrangementBar === false }))}>
+                    <Icon size={0.9} id="list" white={$special.arrangementBar === false} />
+                </MaterialButton>
+            {/if}
 
             {#if !hideOptions}
                 <!-- show more -->
@@ -276,13 +288,24 @@
     {/if}
 </div>
 
+{#if showArrangement}
+    <ArrangementBar {showId} layoutId={activeLayout || ""} layouts={sortedLayouts.map((a) => ({ id: a.id, name: a.name }))} locked={!!isLocked} onSelect={setLayout} onNew={addLayout} />
+{/if}
+</div>
+
 <style>
     /* header */
 
-    .header {
+    .top {
         position: sticky;
         top: 0;
         left: 0;
+        width: 100%;
+        z-index: 200;
+    }
+
+    .header {
+        position: relative;
         width: 100%;
 
         padding: 0.2em;

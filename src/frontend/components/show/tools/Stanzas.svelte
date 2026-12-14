@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { filterLines, getStanzaId, getStanzaRefs, STANZA_LANGUAGES, type StanzaLanguage } from "../../../../common/stanza"
+    import { filterLines, getStanzaId, getStanzaRefs, getStanzaUses, STANZA_LANGUAGES, type StanzaLanguage } from "../../../../common/stanza"
     import type { Show } from "../../../../types/Show"
     import { activeShow, dictionary, outLocked, outputs, showsCache, showStanzaMenu, special, stageContext, stagePeekStanza } from "../../../stores"
     import { getStanzaShortcutKey, peekStanzaAction, selectSlideByIndex, toggleStageMenuAction } from "../../actions/apiHelper"
@@ -19,7 +19,8 @@
     // shown instead of the slides, for the one standing by at the stage computer
     export let large = false
 
-    type Stanza = { groupId: string; ids: string[]; index: number; key: string; name: string; color: string; lines: string[]; isCurrent: boolean }
+    // "use" is the place in the song, as the same stanza can be there several times
+    type Stanza = { use: string; groupId: string; ids: string[]; index: number; key: string; name: string; color: string; lines: string[]; isCurrent: boolean }
 
     $: live = getSlide($outputs)
     $: liveSong = live && live.id !== "temp" ? { id: live.id, layout: live.layout } : $stageContext
@@ -28,19 +29,23 @@
     $: song = opened || liveSong
     $: show = song ? $showsCache[song.id] : null
     $: layout = song?.layout && show?.layouts?.[song.layout] ? song.layout : show?.settings?.activeLayout || ""
-    $: stanzas = show && song ? getStanzas(song.id, show, layout, live?.id === song.id ? live?.index : undefined) : []
+    $: stanzas = show && song ? getStanzas(song.id, show, layout, live?.id === song.id ? live?.index : undefined, showRepeats) : []
+
+    $: showRepeats = $special.stanzaShowRepeats !== false
 
     $: request = $stagePeekStanza && $stagePeekStanza.showId === song?.id ? $stagePeekStanza : null
 
     const getSlide = (_updater: any) => getLiveSlide()
 
-    function getStanzas(showId: string, currentShow: Show, layoutId: string, liveIndex: number | undefined): Stanza[] {
+    function getStanzas(showId: string, currentShow: Show, layoutId: string, liveIndex: number | undefined, repeats: boolean): Stanza[] {
         const refs = getSongRefs(showId, layoutId)
         const liveGroup = liveIndex === undefined ? "" : getStanzaId(refs[liveIndex])
 
         const list: Stanza[] = []
-        new Set(refs.map(getStanzaId)).forEach((groupId) => {
-            const slides = getStanzaRefs(refs, groupId!).filter((ref) => !ref.data?.disabled)
+        const uses = repeats ? getStanzaUses(refs) : [...new Set(refs.map(getStanzaId))].map((id) => getStanzaRefs(refs, id!))
+        uses.forEach((use) => {
+            const groupId = getStanzaId(use[0])
+            const slides = use.filter((ref) => !ref.data?.disabled)
             if (!slides.length || !currentShow.slides[groupId!]) return
 
             const lines = slides
@@ -52,7 +57,7 @@
                 .filter(Boolean)
 
             // a stanza that is there twice (like a copied chorus) has one button
-            const same = lines.length ? list.find((a) => a.lines.join("\n").toLowerCase() === lines.join("\n").toLowerCase()) : undefined
+            const same = !repeats && lines.length ? list.find((a) => a.lines.join("\n").toLowerCase() === lines.join("\n").toLowerCase()) : undefined
             if (same) {
                 same.ids.push(groupId!)
                 if (groupId === liveGroup) same.isCurrent = true
@@ -60,23 +65,35 @@
             }
 
             const index = slides[0].layoutIndex
-            list.push({ groupId: groupId!, ids: [groupId!], index, key: getStanzaShortcutKey(showId, refs, index), name: getStanzaLabel(showId, refs, index), color: currentShow.slides[groupId!].color || "", lines, isCurrent: groupId === liveGroup })
+            // a repeated one has the same key and name as the first
+            const firstIndex = refs.find((ref) => getStanzaId(ref) === groupId && !ref.data?.disabled)?.layoutIndex ?? index
+            const isCurrent = repeats ? !!refs[liveIndex ?? -1] && use.includes(refs[liveIndex!]) : groupId === liveGroup
+            list.push({ use: `${groupId}_${index}`, groupId: groupId!, ids: [groupId!], index, key: getStanzaShortcutKey(showId, refs, firstIndex), name: getStanzaLabel(showId, refs, firstIndex), color: currentShow.slides[groupId!].color || "", lines, isCurrent })
         })
         return list
     }
 
     // same as on the phones (/stanza)
     $: language = ($special.stanzaLanguage || "original") as StanzaLanguage
-    function getText(stanza: Stanza, lang: StanzaLanguage) {
+    // how many lines of each stanza are shown, 0 is not set
+    $: maxLines = Number($special.stanzaCardLines) || 0
+    function getText(stanza: Stanza, lang: StanzaLanguage, max: number) {
         const lines = filterLines(stanza.lines, lang)
-        // all of it in one button, only the start in the small list
-        return large ? lines : lines.slice(0, 2)
+        // without a number: all of it in one button, only the start in the small list
+        const count = max || (large ? 0 : 2)
+        return count ? lines.slice(0, count) : lines
     }
 
     // what is on the main screen is not always useful for the one at the stage
     $: showMain = $special.stanzaShowMain !== false
 
-    const requestState = (stanza: Stanza, current: typeof request) => (current && stanza.ids.includes(current.groupId) && current.state !== "synced" ? current.state : "")
+    function requestState(stanza: Stanza, current: typeof request, list: Stanza[]) {
+        if (!current || current.state === "synced" || !stanza.ids.includes(current.groupId)) return ""
+        // only the one that was picked, if the stanza is there several times
+        const uses = list.filter((a) => a.ids.includes(current.groupId))
+        const picked = uses.find((a) => a.index === current.layoutIndex) || uses[0]
+        return picked === stanza ? current.state : ""
+    }
 
     $: isOff = getPressSettings($special, "app").first === "off"
     let optionsOpen = false
@@ -124,8 +141,8 @@
 <div class="stanzas" class:large>
     {#if stanzas.length}
         {#if !large}<p class="song">{show?.name || ""}</p>{/if}
-        {#each stanzas as stanza (stanza.groupId)}
-            {@const state = requestState(stanza, request)}
+        {#each stanzas as stanza (stanza.use)}
+            {@const state = requestState(stanza, request, stanzas)}
             {@const isMain = showMain && stanza.isCurrent}
             <div class="stanza" class:current={isMain} class:requested={!!state}>
                 <button class="request" class:isOff data-title={translateText(isOff ? "stanza_press.is_off" : "link.request", $dictionary)} on:click={() => requestStanza(stanza)}>
@@ -137,7 +154,7 @@
                             {#if state === "queued"}<b class="state next">· <T id="link.state_queued" /></b>{/if}
                             {#if state === "live"}<b class="state next">· <T id="link.state_stage" /></b>{/if}
                         </span>
-                        {#each getText(stanza, language) as line}
+                        {#each getText(stanza, language, maxLines) as line}
                             <span class="line">{line}</span>
                         {/each}
                     </span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { findKeyIndex } from "../../../../common/stanza"
     import { actions, activePage, activePopup, activeShow, activeTimers, contextActive, groups, guideActive, isOptimizedMode, outLocked, outputs, overlayTimers, playingAudio, playingMetronome, resized, slideTimers, special } from "../../../stores"
     import { DEFAULT_WIDTH, isDarkTheme } from "../../../utils/common"
     import { formatSearch } from "../../../utils/search"
@@ -64,7 +65,10 @@
         if ((outSlide?.id || $activeShow) && !e.ctrlKey && !e.metaKey && !$outLocked) {
             // play slide with custom shortcut key
             let layoutRef = getLayoutRef(outSlide?.id || "active")
-            let slideShortcutMatch = layoutRef.findIndex((ref) => ref.data?.actions?.slide_shortcut?.key === e.key)
+            // a stanza that comes again has the same key: it goes to the next time it comes
+            const playRef = getLayoutRef()
+            const isPlaying = !!outSlide && outSlide.id === $activeShow?.id && outSlide.layout === _show().get("settings.activeLayout")
+            let slideShortcutMatch = findKeyIndex(playRef, e.key, isPlaying ? (outSlide?.index ?? -1) : -1)
             if (slideShortcutMatch > -1 && !e.altKey && !e.shiftKey) {
                 playSlideAtIndex(slideShortcutMatch)
                 e.preventDefault()

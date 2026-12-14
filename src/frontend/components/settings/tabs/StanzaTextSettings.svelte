@@ -6,6 +6,7 @@
     import InputRow from "../../input/InputRow.svelte"
     import Title from "../../input/Title.svelte"
     import MaterialDropdown from "../../inputs/MaterialDropdown.svelte"
+    import MaterialNumberInput from "../../inputs/MaterialNumberInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
 
     // The text on the stanza buttons and on the stage monitor. Only used on this computer.
@@ -47,7 +48,9 @@
 {/if}
 
 <MaterialDropdown label="stanza_text.buttons" options={buttonLanguages} value={$special.stanzaLanguage || "original"} on:change={(e) => special.update((a) => ({ ...a, stanzaLanguage: e.detail }))} />
+<MaterialNumberInput label="stanza_text.card_lines" value={Number($special.stanzaCardLines) || 0} defaultValue={0} min={0} max={30} on:change={(e) => special.update((a) => ({ ...a, stanzaCardLines: e.detail }))} />
 <MaterialToggleSwitch label="stanza_text.show_main" checked={$special.stanzaShowMain !== false} defaultValue={true} on:change={(e) => special.update((a) => ({ ...a, stanzaShowMain: e.detail }))} />
+<MaterialToggleSwitch label="stanza_text.show_repeats" checked={$special.stanzaShowRepeats !== false} defaultValue={true} on:change={(e) => special.update((a) => ({ ...a, stanzaShowRepeats: e.detail }))} />
 <InputRow>
     <MaterialDropdown label="stanza_text.stage" options={stageModes} value={wholeStanza ? "stanza" : "slide"} on:change={(e) => updateStage({ wholeStanza: e.detail === "stanza" })} />
     <MaterialDropdown label="stanza_text.stage_language" options={stageLanguages} value={stageLanguage} on:change={(e) => updateStage({ stanzaLanguage: e.detail === "layout" ? "" : e.detail })} />

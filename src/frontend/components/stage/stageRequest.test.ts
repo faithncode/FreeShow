@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { createStageRequests, type LiveStanza } from "./stageRequest"
+import { advanceMark, createStageRequests, getNextStanza, type LiveStanza } from "./stageRequest"
 
 const chorus = { showId: "song", groupId: "chorus", layoutIndex: 3 }
 const bridge = { showId: "song", groupId: "bridge", layoutIndex: 4 }
@@ -322,3 +322,71 @@ describe("stage stanza requests", () => {
         })
     })
 })
+
+// a layout where stanzas come again, like verse, chorus, verse, chorus, bridge, chorus
+describe("next follows the order of the song", () => {
+    const order = ["verse1", "chorus", "verse2", "chorus", "bridge", "chorus"]
+    const refs = order.map((id, layoutIndex) => ({ id, layoutIndex }))
+    const main = (index: number) => ({ showId: "song", groupId: order[index]!, index, refs })
+
+    it("has the repeated chorus as next, in every place it comes", () => {
+        const { requests, mainShows, shown } = setup("verse1", refs)
+
+        const seen: number[] = []
+        for (let i = 1; i < order.length; i++) {
+            requests.next()
+            seen.push(shown().layoutIndex)
+            mainShows(main(i))
+            expect(shown()).toBeNull()
+        }
+        expect(seen).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it("can be a whole repeat ahead of the main screen", () => {
+        const { requests, mainShows, shown } = setup("verse1", refs)
+        mainShows(main(1))
+
+        requests.next()
+        requests.next()
+        expect(shown()).toMatchObject({ groupId: "chorus", layoutIndex: 3, state: "live" })
+        // the main screen still has the first chorus, the stage stays ahead
+        mainShows(main(1))
+        expect(shown()).toMatchObject({ layoutIndex: 3 })
+
+        mainShows(main(3))
+        expect(shown()).toBeNull()
+    })
+
+    it("counts a key that goes to the first chorus as the chorus that is next", () => {
+        let mark = advanceMark(refs, -1, "verse1", 0)
+        mark = advanceMark(refs, mark, "chorus", 1)
+        mark = advanceMark(refs, mark, "verse2", 2)
+        mark = advanceMark(refs, mark, "chorus", 1)
+
+        expect(mark).toBe(3)
+        // the same output again changes nothing
+        expect(advanceMark(refs, mark, "chorus", 1)).toBe(3)
+        expect(getNextStanza(refs, mark, 1)).toMatchObject({ groupId: "bridge" })
+    })
+
+    it("does not move when an earlier stanza is repeated, and starts again with the first", () => {
+        expect(advanceMark(refs, 4, "verse2", 2)).toBe(4)
+        expect(advanceMark(refs, 4, "verse1", 0)).toBe(0)
+    })
+})
+
+describe("the order of the song is changed while it is shown", () => {
+    const make = (order: string[]) => order.map((id, layoutIndex) => ({ id, layoutIndex }))
+
+    it("counts from where the main screen is in the new order", () => {
+        const before = make(["verse1", "chorus", "verse2", "bridge", "chorus"])
+        const after = make(["chorus", "verse2", "bridge", "chorus", "verse1"])
+        const { requests, mainShows, shown } = setup("verse2", before)
+
+        mainShows({ showId: "song", groupId: "verse2", index: 1, refs: after })
+        requests.next()
+
+        expect(shown()).toMatchObject({ groupId: "bridge", layoutIndex: 2 })
+    })
+})
+
