@@ -5,6 +5,7 @@
     import { special } from "../../../stores"
     import { detectNumpad, stopNumpadDetection } from "../../actions/hid"
     import { reconnectNumpad } from "../../actions/numpad"
+    import { translateText } from "../../../utils/language"
     import T from "../../helpers/T.svelte"
     import Title from "../../input/Title.svelte"
     import MaterialButton from "../../inputs/MaterialButton.svelte"
@@ -77,6 +78,16 @@
 
 {#if numpad.enabled}
     <MaterialDropdown label="settings.device" value={numpad.device || ""} options={devices.map((d) => ({ value: d.path, label: deviceName(d) }))} on:change={(e) => update({ device: e.detail })} />
+
+    <MaterialDropdown
+        label="hid.numpad_target"
+        value={numpad.target || "here"}
+        options={[
+            { value: "here", label: translateText("hid.numpad_target_here") },
+            { value: "other", label: translateText("hid.numpad_target_other") },
+            { value: "both", label: translateText("hid.numpad_target_both") }
+        ]}
+        on:change={(e) => update({ target: e.detail })} />
 
     <MaterialButton icon="keyboard" on:click={toggleDetection}>
         <T id={detecting ? "hid.numpad_detecting" : "hid.numpad_detect"} />

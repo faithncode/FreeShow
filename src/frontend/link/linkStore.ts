@@ -28,6 +28,9 @@ export const linkAlert = writable<{ reason: LinkAlertReason; name: string; time:
 // no saved computer answers, told to the operator until one does (the names are the ones that were tried)
 export const linkUnpaired = writable<{ names: string[]; time: number } | null>(null)
 
+// who runs the main screen: the main computer or the laptop that took over
+export const linkControl = writable<"host" | "client">("host")
+
 // songs left to sync, null when finished
 export const linkProgress = writable<{ done: number; total: number } | null>(null)
 

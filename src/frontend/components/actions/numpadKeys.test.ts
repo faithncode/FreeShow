@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { createNumpadGuard, createReportParser, findNumpadDevice, getReportKeys, getNumpadFunction, getStanzaKeyLabel, isNumpadBackspace, isNumpadDigit } from "./numpadKeys"
+import { createNumpadGuard, createReportParser, findNumpadDevice, getNumpadTargets, getReportKeys, getNumpadFunction, getStanzaKeyLabel, isNumpadBackspace, isNumpadDigit, isNumpadFunction } from "./numpadKeys"
 
 // mocked Raw Input data: [virtual key, scan code, flags]
 const press = (scanCode: number, flags = 0) => [0, scanCode, flags]
@@ -199,5 +199,35 @@ describe("numpad keyboard reports (macOS)", () => {
 
         expect(parser.parse("a", report(0x59))).toHaveLength(1)
         expect(parser.parse("b", report(0x59))).toHaveLength(1)
+    })
+})
+
+describe("which computer a numpad drives", () => {
+    it("is this computer unless it is set otherwise", () => {
+        expect(getNumpadTargets(undefined, true)).toEqual({ here: true, other: false })
+        expect(getNumpadTargets("here", true)).toEqual({ here: true, other: false })
+    })
+    it("can be the linked computer, or both", () => {
+        expect(getNumpadTargets("other", true)).toEqual({ here: false, other: true })
+        expect(getNumpadTargets("both", true)).toEqual({ here: true, other: true })
+    })
+    it("stays on this computer when there is no link", () => {
+        expect(getNumpadTargets("other", false)).toEqual({ here: true, other: false })
+        expect(getNumpadTargets("both", false)).toEqual({ here: true, other: false })
+    })
+})
+
+describe("a numpad key from the other computer", () => {
+    it("accepts the known keys", () => {
+        expect(isNumpadFunction({ type: "menu" })).toBe(true)
+        expect(isNumpadFunction({ type: "next" })).toBe(true)
+        expect(isNumpadFunction({ type: "peek", key: "a" })).toBe(true)
+    })
+    it("ignores anything else", () => {
+        expect(isNumpadFunction({ type: "peek" })).toBe(false)
+        expect(isNumpadFunction({ type: "peek", key: 5 })).toBe(false)
+        expect(isNumpadFunction({ type: "delete" })).toBe(false)
+        expect(isNumpadFunction(null)).toBe(false)
+        expect(isNumpadFunction("next")).toBe(false)
     })
 })

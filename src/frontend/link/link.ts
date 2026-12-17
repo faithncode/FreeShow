@@ -3,6 +3,8 @@ import { uid } from "uid"
 import { LINK_PORT, type LinkConfig, type LinkError, type LinkMessage, type LinkStatus } from "../../types/Link"
 import { Main } from "../../types/IPC/Main"
 import { peekStanzaAction, toggleStageMenuAction } from "../components/actions/apiHelper"
+import { runNumpadAction } from "../components/actions/numpad"
+import { isNumpadFunction } from "../components/actions/numpadKeys"
 import { clone } from "../components/helpers/array"
 import { setOutput } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
@@ -18,8 +20,10 @@ import { getStanzaId, getStanzaInfos } from "../../common/stanza"
 import { getSongRefs } from "../components/stage/stanzaRefs"
 import { compareLibraries, libraryRequests, listenForChanges, receiveShows, startSendingChanges, stopSendingChanges } from "./linkLibrary"
 import { getSlideKey, isNewerLive, isSafeId } from "./linkMerge"
+import { getStageUrl } from "./linkStage"
 import { addComputer, changeConnection, changeRole, choosePairing, isSharing, type LinkConnection, type LinkConnections, removeComputer, renameComputer, saveComputer, useComputer } from "./linkSaved"
-import { linkAlert, type LinkAlertReason, type LinkLive, linkLive, linkProgress, linkStatus, linkUnpaired, setLinkSender } from "./linkStore"
+import { CONTROL_LOST_DELAY, type ControlHolder, getControlFollow } from "./linkControl"
+import { linkAlert, type LinkAlertReason, linkControl, type LinkLive, linkLive, linkProgress, linkStatus, linkUnpaired, setLinkSender } from "./linkStore"
 import { getStageMessage, receiveStageMessage } from "./stageMessage"
 
 // Links this FreeShow to another computer: the same songs and projects, and what is shown on one is seen on the other.
@@ -42,7 +46,8 @@ export const createLinkCode = () => String(100000 + (crypto.getRandomValues(new 
 
 // the laptop follows by default, the main computer never does until it's turned on there
 export const isFollowing = (settings: LinkSettings = getLinkSettings()) => settings.follow ?? settings.role === "client"
-export function setFollowing(follow: boolean) {
+// quiet: no popup, as the operator did it on purpose
+export function setFollowing(follow: boolean, quiet = false) {
     updateLinkSettings({ follow })
     if (follow) {
         linkAlert.set(null)
@@ -51,8 +56,33 @@ export function setFollowing(follow: boolean) {
         return
     }
     sendLive(true)
-    tellFollower("stopped")
+    if (!quiet) tellFollower("stopped")
 }
+
+// TAKING OVER
+
+// one press: the laptop runs the main screen (the main computer follows it), and one press gives it back
+export function setControl(holder: ControlHolder, tell = true) {
+    const role = getLinkSettings().role
+    if (role !== "host" && role !== "client") return
+    if (get(linkControl) === holder || (tell && !isReady)) return
+
+    linkControl.set(holder)
+    setFollowing(getControlFollow(role, holder), true)
+    if (tell) send("CONTROL", { holder })
+    newToast(translateText(holder === role ? "link.control_yours" : "link.control_other", null, [getLinkedName()]))
+}
+
+// the main computer is the one that has the control again, on both, when the link is gone for a while
+let controlTimeout: NodeJS.Timeout | null = null
+function watchControl(connected: boolean) {
+    if (controlTimeout) clearTimeout(controlTimeout)
+    controlTimeout = null
+    if (connected || get(linkControl) !== "client") return
+    controlTimeout = setTimeout(() => setControl("host", false), CONTROL_LOST_DELAY)
+}
+
+export const setStageMode = (stageMode: "own" | "main") => updateLinkSettings({ stageMode })
 
 // SAVED COMPUTERS
 
@@ -127,6 +157,14 @@ export function initLink() {
 
     outputs.subscribe(() => sendLive())
     saveSettings()
+
+    // the output window shows the stage screen of the main computer while it is connected and chosen
+    const updateStageUrl = () => {
+        const url = getStageUrl(getLinkSettings(), get(linkStatus).state === "connected")
+        if ((getLinkSettings().stageUrl || "") !== url) updateLinkSettings({ stageUrl: url })
+    }
+    special.subscribe(updateStageUrl)
+    linkStatus.subscribe(updateStageUrl)
     waitUntilValueIsDefined(() => get(loadedState).includes("shows"), 200, 120000).then(pairRegularly)
 
     let wasLocked = get(outLocked)
@@ -238,6 +276,7 @@ export function receiveLinkStatus(status: LinkStatus) {
     linkStatus.set({ ...status, peer: status.peer || (status.state === "off" ? undefined : previousPeer) })
 
     closeSession(isHost)
+    watchControl(status.state === "connected")
 
     if (status.state !== "connected") {
         // what is on the screens stays there
@@ -361,6 +400,8 @@ const getReceivers = (): { [type: string]: (data: any) => any } => ({
         return { ...getLive(), message: getStageMessage() }
     },
     MESSAGE: receiveStageMessage,
+    CONTROL: (data) => (data?.holder === "host" || data?.holder === "client" ? setControl(data.holder, false) : undefined),
+    NUMPAD: (data) => (isNumpadFunction(data?.action) ? runNumpadAction(data.action) : undefined),
     LIVE: receiveLive,
     SINGER: receiveSinger
 })

@@ -5,7 +5,8 @@ import { showStanzaMenu, special } from "../../stores"
 import { isTypingTarget } from "../../utils/shortcutsHelper"
 import { stageNext, stageRequests, stageSync } from "../stage/stageRequests"
 import { peekStanzaAction, toggleStageMenuAction } from "./apiHelper"
-import { createNumpadGuard, findNumpadDevice, getNumpadFunction, isNumpadBackspace } from "./numpadKeys"
+import { toLinked, linkStatus } from "../../link/linkStore"
+import { createNumpadGuard, findNumpadDevice, getNumpadFunction, getNumpadTargets, isNumpadBackspace, type NumpadFunction } from "./numpadKeys"
 
 // device path of the enabled singer numpad
 export function getNumpadDevice(): string {
@@ -46,6 +47,14 @@ export function receivedNumpad(data: number[]) {
 
     const action = getNumpadFunction(data)
     if (!action) return
+
+    const targets = getNumpadTargets(get(special).numpad?.target, get(linkStatus).state === "connected")
+    if (targets.here) runNumpadAction(action)
+    if (targets.other) toLinked("NUMPAD", { action })
+}
+
+// also used for a key pressed on the numpad of the linked computer
+export function runNumpadAction(action: NumpadFunction) {
     // any key keeps the stage from syncing back
     stageRequests.touch()
 

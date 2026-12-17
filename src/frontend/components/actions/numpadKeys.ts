@@ -189,3 +189,18 @@ export function createNumpadGuard(options: GuardOptions) {
         }
     }
 }
+
+// which computer a numpad drives: this one, the linked one, or both (only this one when nothing is linked)
+export type NumpadTarget = "here" | "other" | "both"
+export function getNumpadTargets(target: NumpadTarget | undefined, linked: boolean): { here: boolean; other: boolean } {
+    if (!linked || !target || target === "here") return { here: true, other: false }
+    return { here: target === "both", other: true }
+}
+
+// a key sent by the other computer is checked before anything runs
+export function isNumpadFunction(value: unknown): value is NumpadFunction {
+    if (!value || typeof value !== "object") return false
+    const action = value as { type?: unknown; key?: unknown }
+    if (action.type === "menu" || action.type === "previous" || action.type === "next") return true
+    return action.type === "peek" && typeof action.key === "string"
+}

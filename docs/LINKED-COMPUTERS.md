@@ -42,6 +42,26 @@ After that, use **Switch** under the output preview, or **Connect** in the setti
 
 The code is saved at once and stays the same until someone presses the refresh button next to it and confirms. After that the new code has to be entered once on the laptop. If the address changes, change it in the same place: the saved computer is updated. A reserved IP address avoids that.
 
+### Connects by itself
+
+When FreeShow opens on the laptop, it tries the computers it was paired with before (see **Save this computer**), the one used last first, and connects to the first that answers. If the one in use is off but another answers, it switches to that one. It keeps trying every 10 seconds until it is connected.
+
+If none answers, a notice lists the computers it tried, with buttons to switch or open the settings. It goes away by itself when one is found. Nothing happens if the link is turned off.
+
+### Main computer's stage on the laptop
+
+The laptop can show the stage screen of the main computer on its own stage monitor, so the main computer needs no cable for it. In the link bar, press **Main computer's stage**. The first time, choose the stage layout in the preview under the buttons; it is remembered. Press it again to go back to the laptop's own view of the song. It only shows while the laptop is connected, and the laptop's own view is underneath, so a lost link never leaves the monitor empty.
+
+The main computer has to have its stage page on (Settings > Connection > Stage), and a stage layout to choose. It uses port 5511 unless the laptop's link settings have another `stagePort`.
+
+### Taking over
+
+**Take control** (laptop, in the link bar) makes the laptop run the main screen: the main computer follows what the laptop shows, and shows a note that the laptop is running it, with **Take back**. **Give control back** on the laptop, or **Take back** on the main computer, ends it at once. Both computers show who is in control. If the link is lost for 10 seconds, the main computer has the control again on both.
+
+### Numpad
+
+Under Settings > Connection > Numpad, **This numpad controls** sets what the keys do: this computer, the linked computer, or both. With one numpad on either computer, both can be run. The `/numpad` page on a phone works on the laptop as well: use the laptop's address.
+
 ## What is shared
 
 | Shared both ways | Not shared |

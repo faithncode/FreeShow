@@ -142,6 +142,10 @@
         <canvas class="presentCanvas" bind:this={presentCanvas}></canvas>
     {:else if $outputs[outputId]?.stageOutput}
         <StageLayout {outputId} stageId={$outputs[outputId].stageOutput} edit={false} />
+        <!-- the stage screen of the main computer, only while it is connected: the own view stays underneath -->
+        {#if $special.link?.stageUrl}
+            <iframe class="mainStage" title="Main computer stage" src={$special.link.stageUrl}></iframe>
+        {/if}
     {:else if loaded}
         <Output {outputId} style={getStyleResolution(resolution, width, height, "fit")} />
     {/if}
@@ -156,6 +160,14 @@
 </div>
 
 <style>
+    .mainStage {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background-color: black;
+    }
     .presentCanvas {
         width: 100%;
         height: 100%;
