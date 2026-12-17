@@ -66,3 +66,12 @@ export const removeComputer = (link: LinkConnections, id: string): LinkConnectio
 export const addComputer = (): LinkConnections => ({ ip: "", code: "", port: undefined, share: false, active: undefined, enabled: false, follow: undefined })
 
 export const isSharing = (link: LinkConnections) => link.share !== false
+
+// the one in use is tried first, so a computer that answers is never swapped for another
+export function getPairingOrder(link: LinkConnections): SavedComputer[] {
+    const saved = link.saved || []
+    return [...saved.filter((a) => a.id === link.active), ...saved.filter((a) => a.id !== link.active)]
+}
+
+// the saved computer to connect to, from the ones that answered (null when none did)
+export const choosePairing = (link: LinkConnections, reachable: string[]): string | null => getPairingOrder(link).find((a) => reachable.includes(a.id))?.id ?? null

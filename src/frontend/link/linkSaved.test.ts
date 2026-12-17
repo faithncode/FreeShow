@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addComputer, changeConnection, changeRole, isSharing, type LinkConnections, removeComputer, saveComputer, useComputer } from "./linkSaved"
+import { addComputer, changeConnection, changeRole, choosePairing, getPairingOrder, isSharing, type LinkConnections, removeComputer, saveComputer, useComputer } from "./linkSaved"
 
 const apply = (link: LinkConnections, values: LinkConnections | null) => ({ ...link, ...values })
 let codes = 0
@@ -49,5 +49,33 @@ describe("linkSaved", () => {
         expect(link.saved).toEqual([expect.objectContaining({ id: "a", name: "1", code: "y" })])
         link = apply(link, removeComputer(link, "a"))
         expect(link).toMatchObject({ saved: [], active: undefined, ip: "1" })
+    })
+})
+
+describe("pairing", () => {
+    const saved = [
+        { id: "a", name: "Mac Studio", ip: "10.0.0.1" },
+        { id: "b", name: "English PC", ip: "10.0.0.2" }
+    ]
+
+    it("tries the active computer first", () => {
+        expect(getPairingOrder({ saved, active: "b" }).map((a) => a.id)).toEqual(["b", "a"])
+        expect(getPairingOrder({ saved }).map((a) => a.id)).toEqual(["a", "b"])
+    })
+
+    it("keeps the active computer when it answers", () => {
+        expect(choosePairing({ saved, active: "a" }, ["b", "a"])).toBe("a")
+    })
+
+    it("uses another saved computer when the active one does not answer", () => {
+        expect(choosePairing({ saved, active: "a" }, ["b"])).toBe("b")
+    })
+
+    it("returns null when nothing answers", () => {
+        expect(choosePairing({ saved, active: "a" }, [])).toBeNull()
+    })
+
+    it("returns null with no saved computers", () => {
+        expect(choosePairing({}, ["a"])).toBeNull()
     })
 })

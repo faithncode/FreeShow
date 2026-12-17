@@ -1408,6 +1408,8 @@
         "lost": "Lost the link to $1",
         "lost_tip": "The stage monitor stays as it is and does not change by itself. Click the stanzas here until the link is back. It connects again and follows by itself.",
         "code_tip": "The code was changed on the main computer. Enter the new one in the link settings. Until then, click the stanzas here.",
+        "unpaired": "Not connected to a main computer",
+        "unpaired_tip": "Tried: $1. The stage monitor stays as it is. Click the stanzas here, or pick a computer below. It connects by itself when one is found.",
         "stopped": "Not following $1 anymore",
         "stopped_tip": "The stage monitor only changes when a stanza is clicked here.",
         "locked": "Not following $1: the output is locked",

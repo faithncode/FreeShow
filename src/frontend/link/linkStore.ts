@@ -25,6 +25,9 @@ export const linkLive = writable<LinkLive | null>(null)
 export type LinkAlertReason = "lost" | "stopped" | "locked"
 export const linkAlert = writable<{ reason: LinkAlertReason; name: string; time: number } | null>(null)
 
+// no saved computer answers, told to the operator until one does (the names are the ones that were tried)
+export const linkUnpaired = writable<{ names: string[]; time: number } | null>(null)
+
 // songs left to sync, null when finished
 export const linkProgress = writable<{ done: number; total: number } | null>(null)
 

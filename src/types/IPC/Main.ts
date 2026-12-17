@@ -167,6 +167,7 @@ export enum Main {
     LINK_WRITE_SHOWS = "LINK_WRITE_SHOWS",
     LINK_REMOVE_SHOWS = "LINK_REMOVE_SHOWS",
     LINK_BACKUP = "LINK_BACKUP",
+    LINK_PROBE = "LINK_PROBE",
     // Provider-based routing
     PROVIDER_LOAD_SERVICES = "PROVIDER_LOAD_SERVICES",
     PROVIDER_CONNECTIONS = "PROVIDER_CONNECTIONS",
@@ -298,6 +299,7 @@ export interface MainSendPayloads {
     [Main.LINK_READ_SHOWS]: { shows: { id: string; name: string }[] }
     [Main.LINK_WRITE_SHOWS]: { shows: LinkShowFile[]; keepOld?: boolean }
     [Main.LINK_REMOVE_SHOWS]: { shows: { id: string; name: string }[] }
+    [Main.LINK_PROBE]: { id: string; ip: string; port: number }[]
     [Main.GET_CONVERSATION_ID]: { teamId: string }
     [Main.SEND_SOCKET_MESSAGE]: { churchId: string; teamId: string; displayName: string; content: string }
     // Provider-based routing
@@ -428,6 +430,7 @@ export interface MainReturnPayloads {
     [Main.LINK_READ_SHOWS]: Promise<LinkShowFile[]>
     [Main.LINK_WRITE_SHOWS]: Promise<string[]>
     [Main.LINK_BACKUP]: Promise<boolean>
+    [Main.LINK_PROBE]: Promise<string[]>
     // Provider-based routing
     [Main.PROVIDER_CONNECTIONS]: { [key in ContentProviderId]?: boolean }
     [Main.PROVIDER_DISCONNECT]: { success: boolean }

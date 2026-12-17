@@ -18,8 +18,8 @@ import { getStanzaId, getStanzaInfos } from "../../common/stanza"
 import { getSongRefs } from "../components/stage/stanzaRefs"
 import { compareLibraries, libraryRequests, listenForChanges, receiveShows, startSendingChanges, stopSendingChanges } from "./linkLibrary"
 import { getSlideKey, isNewerLive, isSafeId } from "./linkMerge"
-import { addComputer, changeConnection, changeRole, isSharing, type LinkConnection, type LinkConnections, removeComputer, renameComputer, saveComputer, useComputer } from "./linkSaved"
-import { linkAlert, type LinkAlertReason, type LinkLive, linkLive, linkProgress, linkStatus, setLinkSender } from "./linkStore"
+import { addComputer, changeConnection, changeRole, choosePairing, isSharing, type LinkConnection, type LinkConnections, removeComputer, renameComputer, saveComputer, useComputer } from "./linkSaved"
+import { linkAlert, type LinkAlertReason, type LinkLive, linkLive, linkProgress, linkStatus, linkUnpaired, setLinkSender } from "./linkStore"
 import { getStageMessage, receiveStageMessage } from "./stageMessage"
 
 // Links this FreeShow to another computer: the same songs and projects, and what is shown on one is seen on the other.
@@ -127,6 +127,7 @@ export function initLink() {
 
     outputs.subscribe(() => sendLive())
     saveSettings()
+    waitUntilValueIsDefined(() => get(loadedState).includes("shows"), 200, 120000).then(pairRegularly)
 
     let wasLocked = get(outLocked)
     outLocked.subscribe((locked) => {
@@ -146,6 +147,35 @@ export function initLink() {
     setLinkSender((type, data) => {
         if (isReady) send(type, data)
     })
+}
+
+// PAIRING
+
+// connects to a saved computer that answers when the one in use does not, and says so when none does
+export async function autoPair() {
+    const link = getLinkSettings()
+    if (link.role !== "client" || !link.enabled) return
+    const targets = (link.saved || []).filter((a) => a.ip).map((a) => ({ id: a.id, name: a.name || a.ip!, ip: a.ip!.trim(), port: Number(a.port) || LINK_PORT }))
+    if (!targets.length) return
+
+    const reachable = await requestMain(Main.LINK_PROBE, targets.map(({ id, ip, port }) => ({ id, ip, port })))
+
+    // it could have connected or been changed while asking
+    const now = getLinkSettings()
+    if (get(linkStatus).state === "connected" || now.role !== "client" || !now.enabled) return
+
+    const chosen = choosePairing(now, reachable)
+    if (chosen === null) return linkUnpaired.set({ names: targets.map((a) => a.name), time: Date.now() })
+
+    linkUnpaired.set(null)
+    if (chosen !== now.active) switchComputer(chosen)
+}
+
+const PAIR_INTERVAL = 10000
+async function pairRegularly() {
+    if (get(linkStatus).state === "connected") linkUnpaired.set(null)
+    else await autoPair().catch((err) => console.error("Link: could not pair:", err))
+    setTimeout(pairRegularly, PAIR_INTERVAL)
 }
 
 // the code and the saved computers are stored at once, not only when the app is saved
@@ -218,6 +248,7 @@ export function receiveLinkStatus(status: LinkStatus) {
         return
     }
     clearAlert()
+    linkUnpaired.set(null)
 
     if (!isHost) connectToHost(session, status.peer!)
 }

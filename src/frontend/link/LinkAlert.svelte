@@ -4,7 +4,7 @@
     import { activePage, activePopup, dictionary, outLocked, settingsTab, special } from "../stores"
     import { translateText } from "../utils/language"
     import { getLinkStatusText, isFollowing, setFollowing, switchComputer } from "./link"
-    import { linkAlert, linkStatus } from "./linkStore"
+    import { linkAlert, linkStatus, linkUnpaired } from "./linkStore"
 
     // tells the operator of the follower that it does not follow anymore, as nobody may look at the small status
 
@@ -21,16 +21,25 @@
 
     const close = () => linkAlert.set(null)
 
+    // nobody pairs yet: closed until a computer is found, so it does not come back every few seconds
+    let unpairedClosed = false
+    $: if (!$linkUnpaired) unpairedClosed = false
+    $: unpaired = $linkUnpaired && !alert && !unpairedClosed && $linkStatus.state !== "connected" ? $linkUnpaired : null
+    $: saved = $special.link?.saved || []
+    const closeUnpaired = () => (unpairedClosed = true)
+
     // escape would clear the screens
     function keydown(e: KeyboardEvent) {
-        if (!alert || e.key !== "Escape") return
+        if ((!alert && !unpaired) || e.key !== "Escape") return
         e.preventDefault()
         e.stopImmediatePropagation()
-        close()
+        if (alert) close()
+        else closeUnpaired()
     }
 
     function openSettings() {
         close()
+        closeUnpaired()
         activePopup.set(null)
         settingsTab.set("connection")
         activePage.set("settings")
@@ -40,6 +49,22 @@
 </script>
 
 <svelte:window on:keydown|capture={keydown} />
+
+{#if unpaired}
+    <div class="backdrop">
+        <div class="linkAlert" role="alertdialog" aria-modal="true" aria-labelledby="unpairedTitle" aria-describedby="unpairedText">
+            <h2 id="unpairedTitle"><T id="link_alert.unpaired" /></h2>
+            <p id="unpairedText">{translateText("link_alert.unpaired_tip", $dictionary, [unpaired.names.join(", ")])}</p>
+            <div class="buttons">
+                <button class="main" use:focus on:click={closeUnpaired}><T id="link_alert.by_hand_until" /></button>
+                {#each saved as computer (computer.id)}
+                    <button on:click={() => switchComputer(computer.id)}>{translateText("link.switch_to", $dictionary, [computer.name])}</button>
+                {/each}
+                <button on:click={openSettings}><T id="link_alert.settings" /></button>
+            </div>
+        </div>
+    </div>
+{/if}
 
 {#if alert}
     {#key alert.reason}

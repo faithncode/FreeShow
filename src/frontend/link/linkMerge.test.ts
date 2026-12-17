@@ -77,3 +77,29 @@ describe("isSafeId", () => {
         expect(isSafeId("")).toBe(false)
     })
 })
+
+describe("a computer that was off", () => {
+    it("pulls a song that was edited on the other computer meanwhile", () => {
+        expect(planShows({ a: s(1) }, { a: s(8) })).toEqual({ pull: ["a"], push: [], deleteLocal: [], deleteRemote: [] })
+    })
+    it("deletes a song that was deleted meanwhile, unless it was edited after", () => {
+        expect(planShows({ a: s(3) }, {}, {}, { a: 5 }).deleteLocal).toEqual(["a"])
+        expect(planShows({ a: s(6) }, {}, {}, { a: 5 }).deleteLocal).toEqual([])
+    })
+    it("keeps a song that was added on both computers with the same stamp once", () => {
+        expect(planShows({ a: s(4) }, { a: s(4) })).toEqual({ pull: [], push: [], deleteLocal: [], deleteRemote: [] })
+    })
+    it("keeps a song that was deleted and added again after the delete", () => {
+        expect(planShows({}, { a: s(9) }, { a: 5 })).toEqual({ pull: ["a"], push: [], deleteLocal: [], deleteRemote: [] })
+    })
+})
+
+describe("projects", () => {
+    it("uses the modified time, and the created time when there is no other", () => {
+        expect(planItems({ p: { modified: 2 } }, { p: { modified: 7 } }).pull).toEqual(["p"])
+        expect(planItems({ p: { created: 9 } }, { p: { created: 3 } }).push).toEqual(["p"])
+    })
+    it("deletes a project that was deleted on the other computer after its last change", () => {
+        expect(planItems({ p: { modified: 2 } }, {}, {}, { p: 6 }).deleteLocal).toEqual(["p"])
+    })
+})
