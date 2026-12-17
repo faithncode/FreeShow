@@ -369,9 +369,32 @@ describe("next follows the order of the song", () => {
         expect(getNextStanza(refs, mark, 1)).toMatchObject({ groupId: "bridge" })
     })
 
-    it("does not move when an earlier stanza is repeated, and starts again with the first", () => {
+    it("does not move when an earlier stanza is repeated, also the first one, while something is left", () => {
         expect(advanceMark(refs, 4, "verse2", 2)).toBe(4)
-        expect(advanceMark(refs, 4, "verse1", 0)).toBe(0)
+        // a chorus is still to come after the bridge
+        expect(advanceMark(refs, 4, "verse1", 0)).toBe(4)
+    })
+
+    it("starts again with the first stanza only when nothing is left", () => {
+        // the last chorus has been reached
+        expect(advanceMark(refs, 5, "verse1", 0)).toBe(0)
+    })
+
+    it("does not start again when the first stanza is the chorus, which is pressed in the middle of the song", () => {
+        const first = ["chorus", "verse1", "verse2", "verse3"].map((id, layoutIndex) => ({ id, layoutIndex }))
+        let mark = advanceMark(first, -1, "chorus", 0)
+        mark = advanceMark(first, mark, "verse1", 1)
+        mark = advanceMark(first, mark, "verse2", 2)
+
+        expect(advanceMark(first, mark, "chorus", 0)).toBe(2)
+        expect(getNextStanza(first, 2, 0)).toMatchObject({ groupId: "verse3" })
+        // only after the last verse does the chorus start the song again
+        expect(advanceMark(first, 3, "chorus", 0)).toBe(0)
+    })
+
+    it("does not count a stanza that is left out (disabled) as something left", () => {
+        const left = [{ id: "verse1", layoutIndex: 0 }, { id: "verse2", layoutIndex: 1 }, { id: "verse3", layoutIndex: 2, data: { disabled: true } }]
+        expect(advanceMark(left, 1, "verse1", 0)).toBe(0)
     })
 })
 

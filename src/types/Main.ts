@@ -82,6 +82,7 @@ export type SelectIds =
     | "slide"
     | "slide_icon"
     | "group"
+    | "stanza_label"
     | "global_group"
     | "layout"
     | "show"

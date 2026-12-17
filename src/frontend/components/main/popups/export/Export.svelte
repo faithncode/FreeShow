@@ -5,6 +5,7 @@
     import type { Show } from "../../../../../types/Show"
     import { sendMain } from "../../../../IPC/main"
     import { activePopup, activeProject, projects, shows, showsCache, special } from "../../../../stores"
+    import { STANZA_LANGUAGES, type StanzaLanguage } from "../../../../../common/stanza"
     import { wait } from "../../../../utils/common"
     import { translateText } from "../../../../utils/language"
     import { send } from "../../../../utils/request"
@@ -34,7 +35,7 @@
 
     const excludedFormats = {
         project: ["show", "txt", "image"],
-        all_shows: ["project", "pdf", "image"]
+        all_shows: ["project", "pdf", "image", "docx", "docpdf"]
     }
     function filterFormats(exportFormats) {
         return clone(exportFormats)
@@ -51,6 +52,8 @@
         txt: "txt",
         pdf: "pdf",
         project: "zip",
+        docx: "word",
+        docpdf: "pdf",
         image: "jpg"
     }
 
@@ -143,6 +146,11 @@
             }
             const showNames = finalShowIds.map((id) => $shows[id]?.name || "")
             send(EXPORT, ["GENERATE"], { type: exportFormat, showIds: finalShowIds, showNames, options: pdfOptions, projectItems: project?.shows })
+        } else if (exportFormat === "docx" || exportFormat === "docpdf") {
+            // the songs and sections of the project in their order
+            const project = exportType === "project" && $activeProject ? $projects[$activeProject] : null
+            const ids = project ? (project.shows || []).map((item) => item.id) : showIds
+            send(EXPORT, ["GENERATE"], { type: exportFormat, showIds: ids, showNames: ids.map((id) => $shows[id]?.name || ""), projectItems: project?.shows, name: project?.name || typeName, language: docLanguage })
         } else {
             const showNames = showIds.map((id) => $shows[id]?.name || "")
             send(EXPORT, ["GENERATE"], { type: exportFormat, showIds, showNames })
@@ -152,6 +160,9 @@
     }
 
     let pdfOptions: any = {}
+
+    // Word and PDF documents: Tamil songs have a Tamil line and a Tanglish line, one language is used for the file
+    let docLanguage: StanzaLanguage = ($special.stanzaLanguage || "original") as StanzaLanguage
 
     function setSpecial(e: any, key: string) {
         let value = e.detail
@@ -192,6 +203,14 @@
     {#if exportFormat === "pdf"}
         <HRule />
         <PdfExport bind:pdfOptions {previewShow} showCount={showIds.length} {exportType} />
+    {:else if exportFormat === "docx" || exportFormat === "docpdf"}
+        <HRule />
+        <p style="opacity: 0.6;margin-bottom: 8px;"><T id="export.language" /></p>
+        <div style="display: flex;gap: 6px;">
+            {#each STANZA_LANGUAGES as { id, label }}
+                <MaterialButton style="flex: 1;padding: 6px;" isActive={docLanguage === id} on:click={() => (docLanguage = id)}>{label}</MaterialButton>
+            {/each}
+        </div>
     {:else if exportFormat === "project"}
         <MaterialToggleSwitch label="export.include_media" style="margin-top: 20px;" checked={$special.projectIncludeMedia ?? true} defaultValue={true} on:change={(e) => setSpecial(e, "projectIncludeMedia")} />
     {/if}

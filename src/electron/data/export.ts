@@ -15,6 +15,8 @@ import { doesPathExist, getDataFolderPath, getShowsFromIds, getTimePointString, 
 import { getAllShows } from "../utils/shows"
 import { exportOptions } from "../utils/windowOptions"
 import { filePathHashCode } from "./thumbnails"
+import { documentToHtml, getDocSections, getDocxEntries, type DocItem } from "../../common/projectDocument"
+import type { StanzaLanguage } from "../../common/stanza"
 import { compressToZip } from "./zip"
 
 // SHOW: .show, PROJECT: .project, BIBLE: .fsb
@@ -77,6 +79,11 @@ export function startExport(_e: Electron.IpcMainEvent, msg: Message) {
     if (msg.data.showIds) {
         // load shows
         msg.data.shows = getShowsFromIds(msg.data.showIds, msg.data.projectItems)
+    }
+
+    if (msg.data.type === "docx" || msg.data.type === "docpdf") {
+        exportDocument({ type: msg.data.type, name: msg.data.name || "Document", shows: msg.data.shows || [], language: msg.data.language })
+        return
     }
 
     if (msg.data.type === "project") exportProject(msg.data)
@@ -295,6 +302,35 @@ function exportAllShows(data: { type: string }) {
         else if (type === "txt") exportTXT({ shows, path: showsExportFolder })
     } else {
         sendToMain(ToMain.ALERT, "Exported 0 shows!")
+    }
+}
+
+// ----- DOCUMENT (Word / PDF) -----
+
+// the songs of a project as text, to share (for example on WhatsApp)
+export async function exportDocument(data: { type: "docx" | "docpdf"; name: string; shows: Show[]; language?: StanzaLanguage }) {
+    sendToMain(ToMain.ALERT, "export.exporting")
+    const exportFolder = getDataFolderPath("exports")
+    // songs and section headings, not the pictures and videos of a project
+    const items: DocItem[] = data.shows.filter((show: any) => !show.type || show.type === "show" || show.type === "section").map((show) => ({ title: show.name || "", sections: getDocSections(show, data.language) }))
+    // one file for each language, so they do not replace each other
+    const languageName = data.language === "tamil" ? " - Tamil" : data.language === "tanglish" ? " - Tanglish" : ""
+    const baseName = (data.name || "Document").replace(/[\\/:*?"<>|]/g, "_") + languageName
+
+    try {
+        if (data.type === "docx") {
+            const filePath = getUniquePath(join(exportFolder, baseName), ".docx")
+            await compressToZip(getDocxEntries(data.name, items), filePath)
+        } else {
+            const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
+            await window.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(documentToHtml(data.name, items)))
+            const pdf = await window.webContents.printToPDF({ pageSize: "Letter", margins: { top: 0.5, bottom: 0.5, left: 0.5, right: 0.5 }, printBackground: true })
+            window.destroy()
+            fs.writeFileSync(getUniquePath(join(exportFolder, baseName), ".pdf"), pdf)
+        }
+        doneWritingFile(null, exportFolder)
+    } catch (err) {
+        doneWritingFile(err as NodeJS.ErrnoException, exportFolder)
     }
 }
 

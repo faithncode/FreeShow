@@ -5,7 +5,7 @@
     import { getLiveSlide } from "../components/stage/stageRequests"
     import { activePage, activeProject, activeShow, dictionary, outputs, projects, settingsTab, shows, special } from "../stores"
     import { translateText } from "../utils/language"
-    import { getLinkedName, getLinkStatusText, isFollowing, isStanzaView, setFollowing, setStanzaView, showLinkedSlide, switchComputer } from "./link"
+    import { getLinkedName, getLinkStatusText, isFollowing, isStanzaView, setFollowing, setStanzaView, showLinkedSlide, switchComputer, syncNow } from "./link"
     import { getSlideKey } from "./linkMerge"
     import { linkDelivery, linkLive, linkNews, linkProgress, linkStatus, type LinkNews } from "./linkStore"
 
@@ -98,6 +98,12 @@
             <MaterialButton style="flex: 1;padding: 5px;font-size: 0.75em;" title="link.switch_tip" isActive={switchOpen} on:click={() => (switchOpen = !switchOpen)}>
                 <Icon id="connection" white={switchOpen} size={0.9} />
                 <T id="link.switch" />
+            </MaterialButton>
+        {/if}
+        {#if connected}
+            <MaterialButton style="flex: 1;padding: 5px;font-size: 0.75em;" title="link.sync_tip" on:click={() => syncNow()}>
+                <Icon id="refresh" size={0.9} />
+                <T id="link.sync" />
             </MaterialButton>
         {/if}
         {#if $linkNews.length}

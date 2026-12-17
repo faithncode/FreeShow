@@ -1,4 +1,5 @@
 import type { BrowserWindow, Rectangle } from "electron"
+import { pickSavedDisplayBounds } from "./displayBounds"
 import { screen } from "electron"
 import { isMac, mainWindow, toApp } from "../.."
 import { MAIN, OUTPUT } from "../../../types/Channels"
@@ -82,6 +83,12 @@ export class OutputVisibility {
 
         // never auto position locked bounds
         if (output.boundsLocked) return outputBounds
+
+        // 0. The display it was saved on is connected, but its old coordinates are now on another display
+        if (hasValidBounds && output.screen) {
+            const saved = pickSavedDisplayBounds(displays, output.screen, output.bounds, (bounds) => this.amountCovered(bounds, this.getMainWindowBounds()) > 0.5)
+            if (saved) return saved
+        }
 
         // 1. Primary: Preserve valid coordinates if already within an active physical display
         if (displays.length > 0 && hasValidBounds && output.bounds) {

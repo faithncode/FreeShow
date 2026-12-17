@@ -84,6 +84,7 @@ The bar under the output preview shows what the other computer has live.
 
 - **Following**: this computer shows the same stanza as the other one. On by default on the laptop, off on the Mac Studio.
 - Click **Following** on the laptop to run the stage by hand. Click it again to go back to the Mac Studio's stanza.
+- Click **Sync** in the link bar to ask the other computer where it is: this computer takes its place in the song ("next unseen") and clears what the stage was holding. "Synced with ..." shows when it worked, and "Not received" when the other computer did not answer. While **Following** is on, "next unseen" is also taken from every update of the other computer.
 - If you click a slide on the laptop while following, only the laptop changes. It joins again at the next Mac Studio slide.
 - If the network is lost, the lyrics stay on the stage monitor and the laptop can be run by hand. It links again by itself.
 - A popup tells the laptop when the link is lost, when **Following** is turned off, or when its output is locked. The first one closes by itself when the link is back. Escape closes it without clearing the screens. The Mac Studio only gets a short message.

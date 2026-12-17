@@ -1,7 +1,11 @@
 <script lang="ts">
     import { filterLines, getStanzaId, getStanzaRefs, getStanzaUses, STANZA_LANGUAGES, type StanzaLanguage } from "../../../../common/stanza"
     import type { Show } from "../../../../types/Show"
-    import { activeShow, dictionary, outLocked, outputs, showsCache, showStanzaMenu, special, stageContext, stagePeekStanza } from "../../../stores"
+    import { uid } from "uid"
+    import { activePopup, activeShow, dictionary, outLocked, outputs, selected, showsCache, showStanzaMenu, special, stageContext, stagePeekStanza } from "../../../stores"
+    import { keysToID, sortByName } from "../../helpers/array"
+    import { duplicate } from "../../helpers/clipboard"
+    import ArrangementBar from "../ArrangementBar.svelte"
     import { getStanzaShortcutKey, peekStanzaAction, selectSlideByIndex, toggleStageMenuAction } from "../../actions/apiHelper"
     import { translateText } from "../../../utils/language"
     import { getStanzaLabel, setStanzaView } from "../../../link/link"
@@ -36,6 +40,33 @@
     $: request = $stagePeekStanza && $stagePeekStanza.showId === song?.id ? $stagePeekStanza : null
 
     const getSlide = (_updater: any) => getLiveSlide()
+
+    // the arrangement is chosen here too, as the slide view with its bar is not shown
+    $: sortedLayouts = sortByName(keysToID(show?.layouts || {}))
+    $: isLocked = !!show?.locked
+
+    function setLayout(layoutId: string) {
+        const showId = song?.id
+        if (!showId || !$showsCache[showId]) return
+        showsCache.update((a) => {
+            if (!a[showId]) return a
+            if (!a[showId].settings) a[showId].settings = { activeLayout: "", template: null }
+            a[showId].settings.activeLayout = layoutId
+            return a
+        })
+    }
+
+    function addLayout(e: any = null) {
+        const newId = uid()
+        const name = e === null ? "" : e.detail
+        if (!name) {
+            setTimeout(() => {
+                selected.set({ id: "layout", data: [{ id: newId }] })
+                activePopup.set("rename")
+            })
+        }
+        duplicate({ id: "layout", data: [{ name, newId }] })
+    }
 
     function getStanzas(showId: string, currentShow: Show, layoutId: string, liveIndex: number | undefined, repeats: boolean): Stanza[] {
         const refs = getSongRefs(showId, layoutId)
@@ -105,6 +136,14 @@
         peekStanzaAction({ groupId: stanza.groupId, layoutIndex: stanza.index, key: stanza.key }, "app")
     }
 
+    // a name for this stanza in this song only, like Pre-chorus: the key stays
+    function renameStanza(e: MouseEvent, stanza: Stanza) {
+        e.preventDefault()
+        if (!song || isLocked) return
+        selected.set({ id: "stanza_label", data: [{ id: stanza.groupId, showId: song.id }] })
+        activePopup.set("rename")
+    }
+
     function showStanza(stanza: Stanza) {
         if (song && !$outLocked) selectSlideByIndex({ showId: song.id, layoutId: layout, index: stanza.index })
     }
@@ -141,11 +180,16 @@
 <div class="stanzas" class:large>
     {#if stanzas.length}
         {#if !large}<p class="song">{show?.name || ""}</p>{/if}
+        {#if song && show && sortedLayouts.length}
+            <div class="arrangement">
+                <ArrangementBar showId={song.id} layoutId={layout} layouts={sortedLayouts.map((a) => ({ id: a.id, name: a.name }))} locked={isLocked} onSelect={setLayout} onNew={addLayout} />
+            </div>
+        {/if}
         {#each stanzas as stanza (stanza.use)}
             {@const state = requestState(stanza, request, stanzas)}
             {@const isMain = showMain && stanza.isCurrent}
             <div class="stanza" class:current={isMain} class:requested={!!state}>
-                <button class="request" class:isOff data-title={translateText(isOff ? "stanza_press.is_off" : "link.request", $dictionary)} on:click={() => requestStanza(stanza)}>
+                <button class="request" class:isOff data-title={translateText(isOff ? "stanza_press.is_off" : "link.request", $dictionary)} on:click={() => requestStanza(stanza)} on:contextmenu={(e) => renameStanza(e, stanza)}>
                     <span class="key" style={stanza.color ? `border-color: ${stanza.color};` : ""}>{stanza.key.toUpperCase()}</span>
                     <span class="text">
                         <span class="name">
@@ -202,6 +246,15 @@
     .info {
         font-size: 0.8em;
         opacity: 0.7;
+    }
+
+    /* the bar of the slide view: the whole width, above the stanzas (not one grid cell) */
+    .arrangement {
+        grid-column: 1 / -1;
+        margin: -5px -5px 4px;
+    }
+    .large .arrangement {
+        margin: -10px -10px 0;
     }
 
     .large {

@@ -85,7 +85,8 @@ export const getUseStart = (refs: Ref[], index: number) => (refs[index] ? getSta
 /**
  * "mark" is where the song has got to, as the start of that stanza in the song.
  * "index" is the slide that was reached, if known. Keys and buttons go to the first time a stanza is used,
- * so an earlier one that is also next in the song counts as the next one. Going back to repeat something does not move it.
+ * so an earlier one that is also next in the song counts as the next one. Going back to repeat something does not move it,
+ * and the first stanza starts the song again only when nothing is left after the place reached.
  */
 export function advanceMark<T extends Ref>(refs: T[], mark: number, groupId: string | null, index?: number): number {
     if (!groupId) return mark
@@ -98,8 +99,9 @@ export function advanceMark<T extends Ref>(refs: T[], mark: number, groupId: str
 
     if (uses[at]?.id === groupId) return mark
     if (uses[at + 1]?.id === groupId) return uses[at + 1]!.start
-    // the song is started again
-    if (uses[0]?.id === groupId) return uses[0].start
+    // the song is started again, but only when nothing is left of it (the first stanza can be a chorus that is pressed in the middle)
+    const isLeft = uses.slice(at + 1).some((a) => a.refs.some((ref) => !ref.data?.disabled))
+    if (!isLeft && uses[0]?.id === groupId) return uses[0].start
 
     return uses.slice(at + 1).find((a) => a.id === groupId)?.start ?? mark
 }
@@ -267,7 +269,7 @@ export function getNameType(name: string): { type: StanzaType; number?: number }
 
 // the stanzas of a song in order, with the same labels and keys everywhere
 export function getStanzaInfos(refs: Ref[], slides: { [key: string]: any } | undefined): StanzaInfo[] {
-    const groups: { id: string; name: string; index: number; key: string; type: StanzaType; number?: number }[] = []
+    const groups: { id: string; name: string; index: number; key: string; type: StanzaType; number?: number; custom: string }[] = []
     new Set(refs.map(getStanzaId)).forEach((id) => {
         const slide = id ? slides?.[id] : null
         if (!slide) return
@@ -282,7 +284,7 @@ export function getStanzaInfos(refs: Ref[], slides: { [key: string]: any } | und
         // a slide called "Verse" with the chorus key is the chorus
         const keyType = getKeyType(key)
         const isMarked = type === "verse" && !!keyType && keyType !== "verse"
-        groups.push({ id: id!, name, index: all[0].layoutIndex ?? 0, key, type: isMarked ? (keyType as StanzaType) : type, number: isMarked ? undefined : byName.number })
+        groups.push({ id: id!, name, index: all[0].layoutIndex ?? 0, key, type: isMarked ? (keyType as StanzaType) : type, number: isMarked ? undefined : byName.number, custom: String(slide.stanzaLabel || "").trim() })
     })
 
     // songs made before had the verse keys in order for everything, so there they don't tell the verse number
@@ -310,7 +312,8 @@ export function getStanzaInfos(refs: Ref[], slides: { [key: string]: any } | und
         // everything else (like a pre-chorus) has the ones after the last verse
         const key = keys[i] || claim(VERSE_KEYS.slice(verses).find((a) => !used.has(a)))
         const typeLabel = TYPE_LABELS[group.type as keyof typeof TYPE_LABELS]
-        const label = typeLabel || (group.type === "verse" ? `Verse ${group.number}` : group.name.replaceAll("_", " ").replace(/(^|[\s-])\p{L}/gu, (a) => a.toUpperCase()))
+        // a name set on this song only, the key and number stay
+        const label = group.custom || typeLabel || (group.type === "verse" ? `Verse ${group.number}` : group.name.replaceAll("_", " ").replace(/(^|[\s-])\p{L}/gu, (a) => a.toUpperCase()))
         return { id: group.id, index: group.index, type: group.type, number: group.number, label, badge: group.type === "verse" ? String(group.number) : label[0] || "", key }
     })
 }

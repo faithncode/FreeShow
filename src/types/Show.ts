@@ -91,6 +91,7 @@ export interface Slide {
     group: null | string
     color: null | string
     globalGroup?: string
+    stanzaLabel?: string // name of the stanza in this song only (stanza buttons, stage), like "Pre-chorus"
     locked?: boolean // lock slide group to prevent changes
     settings: {
         template?: string

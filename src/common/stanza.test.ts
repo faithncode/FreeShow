@@ -61,6 +61,21 @@ describe("labels and keys", () => {
     }
     const labels = (list: ReturnType<typeof infos>) => list.map((a) => `${a.label} ${a.key}`)
 
+    it("a name set on one stanza replaces its label, and nothing else changes", () => {
+        const refs = [parent("s0", 0, "q"), parent("s1", 1, "w"), parent("s2", 2, "e")]
+        const slides = { s0: { group: "Verse" }, s1: { group: "Verse", stanzaLabel: " Pre-chorus " }, s2: { group: "Verse" } }
+        const song = getStanzaInfos(refs, slides)
+
+        expect(song.map((a) => `${a.label} ${a.key}`)).toEqual(["Verse 1 q", "Pre-chorus w", "Verse 3 e"])
+        // the stanza keeps its place and number, so the others are numbered as before
+        expect(song.map((a) => a.number)).toEqual([1, 2, 3])
+        expect(findStanzaByKey(song, "w")?.index).toBe(1)
+    })
+    it("an empty custom name gives the usual label", () => {
+        const refs = [parent("s0", 0, "q")]
+        expect(getStanzaInfos(refs, { s0: { group: "Verse", stanzaLabel: "  " } })[0].label).toBe("Verse 1")
+    })
+
     it("a slide called Verse with the chorus key is the chorus", () => {
         expect(labels(infos(["Verse", "a"], ["Verse", "q"], ["Verse", "w"]))).toEqual(["Chorus a", "Verse 1 q", "Verse 2 w"])
     })

@@ -9,6 +9,8 @@ export const exportFormats: Option[] = [
     { name: "formats.show", id: "show" }, // (json) - can also just be copied from the Shows folder
     { name: "edit.text", id: "txt" },
     { name: "PDF", id: "pdf" },
+    { name: "export.word_document", id: "docx" }, // the songs as text, to share
+    { name: "export.pdf_document", id: "docpdf" },
     { name: "items.image", id: "image" }
     // {name: "CSV", id: "csv"} // probably not needed
     // {name: "ChordPro", id: "chordpro"}

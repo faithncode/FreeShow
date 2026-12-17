@@ -424,6 +424,8 @@ const getReceivers = (): { [type: string]: (data: any) => any } => ({
     STAGE_LAYOUTS: receiveStageLayouts,
     NUMPAD: (data) => (isNumpadFunction(data?.action) ? runNumpadAction(data.action) : undefined),
     LIVE: receiveLive,
+    // the other computer asks where this one is, to take its place in the song
+    SYNC: () => getLive(),
     SINGER: receiveSinger
 })
 
@@ -504,6 +506,8 @@ async function receiveLive(live: LinkLive & { infoOnly?: boolean }) {
     // only the one at the main computer needs to know, as the other one is in another room
     if (getLinkSettings().role === "host" && get(linkLive)?.following && live.following === false) newToast(translateText("link.not_following", null, [get(linkStatus).peer?.name || ""]))
     linkLive.set(live)
+    // "next unseen" is always the one of the computer that is followed, also when the slide did not change
+    if (live.mark && isFollowing()) adoptStageMark(live.mark)
 
     const isNewer = isNewerLive(liveCount, live.count, getLinkSettings().role === "host")
     liveCount = Math.max(liveCount, live.count)
@@ -511,6 +515,21 @@ async function receiveLive(live: LinkLive & { infoOnly?: boolean }) {
 
     await showLinkedSlide()
     sendLive(true)
+}
+
+// manual sync: ask the other computer where it is, then take its place in the song ("next unseen") and clear what the stage was holding
+export async function syncNow() {
+    const peer = get(linkStatus).peer?.name || ""
+    if (!isReady) return reportDelivery(false)
+
+    try {
+        const live = await request<LinkLive>("SYNC", {}, DELIVERY_TIMEOUT)
+        if (live?.mark) adoptStageMark(live.mark)
+        stageSync()
+        newToast(translateText("link.synced", null, [peer]))
+    } catch {
+        reportDelivery(false)
+    }
 }
 
 // show what the other computer shows, on the outputs of this computer

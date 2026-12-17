@@ -32,6 +32,8 @@
                 if (i === 0) groupName = name
             })
             list = removeDuplicates(list)
+        } else if ($selected.id === "stanza_label") {
+            groupName = $showsCache[selectionData[0]?.showId || $activeShow?.id || ""]?.slides?.[selectionData[0]?.id]?.stanzaLabel?.trim() || ""
         } else if ($selected.id === "layout") {
             const layoutId = selectionData[0]?.id || ""
             const currentShow = $activeShow?.id || ""
@@ -143,6 +145,13 @@
                 history({ id: "UPDATE", newData: { key: "layouts", keys: layoutIds, subkey: "slides", data: newLayouts }, oldData: { id: showId }, location: { page: "show", id: "show_key" } })
             })
         },
+        stanza_label: () => {
+            const slideId = $selected.data?.[0]?.id
+            if (!slideId) return
+
+            // empty gives the usual name again: a space is stored, as the history takes empty data as "create a new one" (the labels are trimmed)
+            history({ id: "UPDATE", newData: { data: newName.trim() || " ", key: "slides", keys: [slideId], subkey: "stanzaLabel" }, oldData: { id: $selected.data?.[0]?.showId || $activeShow?.id }, location: { page: "show", id: "show_key" } })
+        },
         group: () => {
             $selected.data.forEach((a) => {
                 if (!a?.id) return
@@ -239,18 +248,22 @@
 
     function rename() {
         // must be a new name
-        if (newName?.trim() && newName !== groupName) {
+        // a custom stanza name can be emptied to get the usual name again, but only when it was edited
+        const clearsLabel = $selected.id === "stanza_label" && edited && newName.trim() !== groupName
+        if (clearsLabel || (newName?.trim() && newName !== groupName)) {
             if ($selected.id && renameAction[$selected.id]) renameAction[$selected.id]()
         }
 
         activePopup.set(null)
         groupName = ""
         newName = ""
+        edited = false
         selected.set({ id: null, data: [] })
     }
 
     let groupName = ""
     let newName = ""
+    let edited = false
 </script>
 
 {#if list.length > 1}
@@ -262,7 +275,7 @@
     </ul>
 {/if}
 
-<MaterialTextInput label="inputs.name" value={groupName} on:input={(e) => (newName = e.detail)} on:change={(e) => (newName = e.detail)} autoselect />
+<MaterialTextInput label="inputs.name" value={groupName} on:input={(e) => ((newName = e.detail), (edited = true))} on:change={(e) => ((newName = e.detail), (edited = true))} autoselect />
 
 <MaterialButton variant="contained" style="margin-top: 20px;" icon="edit" on:click={rename}>
     <T id="actions.rename" />
