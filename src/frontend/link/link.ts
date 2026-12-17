@@ -10,20 +10,19 @@ import { setOutput } from "../components/helpers/output"
 import { loadShows } from "../components/helpers/setShow"
 import { _show } from "../components/helpers/shows"
 import { clearSlide } from "../components/output/clear"
-import { getLiveSlide, getStageSong, stageNext, stageSync } from "../components/stage/stageRequests"
+import { adoptStageMark, getLiveSlide, getStageMark, getStageSong, stageNext, stageSync } from "../components/stage/stageRequests"
 import { getAlertSeconds } from "../components/stage/stanzaPress"
 import { requestMain, sendMain } from "../IPC/main"
-import { activePage, activeProject, activeShow, focusMode, loadedState, outLocked, outputs, projects, shows, singerAlert, special } from "../stores"
+import { activePage, activeProject, activeShow, focusMode, loadedState, outLocked, outputs, projects, shows, singerAlert, special, stageShows } from "../stores"
 import { newToast, waitUntilValueIsDefined } from "../utils/common"
 import { translateText } from "../utils/language"
 import { getStanzaId, getStanzaInfos } from "../../common/stanza"
 import { getSongRefs } from "../components/stage/stanzaRefs"
 import { compareLibraries, libraryRequests, listenForChanges, receiveShows, startSendingChanges, stopSendingChanges } from "./linkLibrary"
 import { getSlideKey, isNewerLive, isSafeId } from "./linkMerge"
-import { getStageUrl } from "./linkStage"
+import { applyStageLayouts, getStageLayoutPayload, type StageLayoutPayload } from "./linkStageSync"
 import { addComputer, changeConnection, changeRole, choosePairing, isSharing, type LinkConnection, type LinkConnections, removeComputer, renameComputer, saveComputer, useComputer } from "./linkSaved"
-import { CONTROL_LOST_DELAY, type ControlHolder, getControlFollow } from "./linkControl"
-import { linkAlert, type LinkAlertReason, linkControl, type LinkLive, linkLive, linkProgress, linkStatus, linkUnpaired, setLinkSender } from "./linkStore"
+import { linkAlert, type LinkAlertReason, linkDelivery, type LinkLive, linkLive, linkProgress, linkStatus, linkUnpaired, setLinkSender } from "./linkStore"
 import { getStageMessage, receiveStageMessage } from "./stageMessage"
 
 // Links this FreeShow to another computer: the same songs and projects, and what is shown on one is seen on the other.
@@ -51,6 +50,7 @@ export function setFollowing(follow: boolean, quiet = false) {
     updateLinkSettings({ follow })
     if (follow) {
         linkAlert.set(null)
+        if (latestStage) applyStage(latestStage)
         showLinkedSlide().then(() => sendLive(true))
         if (get(outLocked)) tellFollower("locked")
         return
@@ -59,30 +59,37 @@ export function setFollowing(follow: boolean, quiet = false) {
     if (!quiet) tellFollower("stopped")
 }
 
-// TAKING OVER
+// STAGE MONITOR
 
-// one press: the laptop runs the main screen (the main computer follows it), and one press gives it back
-export function setControl(holder: ControlHolder, tell = true) {
-    const role = getLinkSettings().role
-    if (role !== "host" && role !== "client") return
-    if (get(linkControl) === holder || (tell && !isReady)) return
+// the main computer sends its stage layouts and the one its stage monitor shows, the laptop uses them while it follows
+let latestStage: StageLayoutPayload | null = null
+let sentStage = ""
+let stageTimeout: NodeJS.Timeout | null = null
 
-    linkControl.set(holder)
-    setFollowing(getControlFollow(role, holder), true)
-    if (tell) send("CONTROL", { holder })
-    newToast(translateText(holder === role ? "link.control_yours" : "link.control_other", null, [getLinkedName()]))
+function queueStageLayouts() {
+    if (stageTimeout) clearTimeout(stageTimeout)
+    stageTimeout = setTimeout(() => sendStageLayouts(), 400)
+}
+function sendStageLayouts(force = false) {
+    if (!isReady || getLinkSettings().role !== "host") return
+    const payload = getStageLayoutPayload(get(stageShows), get(outputs))
+    const key = JSON.stringify(payload)
+    if (!force && key === sentStage) return
+    sentStage = key
+    send("STAGE_LAYOUTS", payload)
 }
 
-// the main computer is the one that has the control again, on both, when the link is gone for a while
-let controlTimeout: NodeJS.Timeout | null = null
-function watchControl(connected: boolean) {
-    if (controlTimeout) clearTimeout(controlTimeout)
-    controlTimeout = null
-    if (connected || get(linkControl) !== "client") return
-    controlTimeout = setTimeout(() => setControl("host", false), CONTROL_LOST_DELAY)
+function applyStage(payload: StageLayoutPayload) {
+    const result = applyStageLayouts(get(stageShows), get(outputs), payload)
+    if (!result.changed) return
+    stageShows.set(result.layouts)
+    outputs.set(result.outputs)
 }
-
-export const setStageMode = (stageMode: "own" | "main") => updateLinkSettings({ stageMode })
+function receiveStageLayouts(payload: StageLayoutPayload) {
+    if (getLinkSettings().role !== "client" || !payload) return
+    latestStage = payload
+    if (isFollowing()) applyStage(payload)
+}
 
 // SAVED COMPUTERS
 
@@ -156,15 +163,10 @@ export function initLink() {
     })
 
     outputs.subscribe(() => sendLive())
+    outputs.subscribe(queueStageLayouts)
+    stageShows.subscribe(queueStageLayouts)
     saveSettings()
 
-    // the output window shows the stage screen of the main computer while it is connected and chosen
-    const updateStageUrl = () => {
-        const url = getStageUrl(getLinkSettings(), get(linkStatus).state === "connected")
-        if ((getLinkSettings().stageUrl || "") !== url) updateLinkSettings({ stageUrl: url })
-    }
-    special.subscribe(updateStageUrl)
-    linkStatus.subscribe(updateStageUrl)
     waitUntilValueIsDefined(() => get(loadedState).includes("shows"), 200, 120000).then(pairRegularly)
 
     let wasLocked = get(outLocked)
@@ -182,9 +184,27 @@ export function initLink() {
         if (get(linkAlert)?.reason === "locked") linkAlert.set(null)
         if (isFollowing()) showLinkedSlide().then(() => sendLive(true))
     })
+    // what is done here and has to reach the other computer: the operator is told if it did, or if it did not
     setLinkSender((type, data) => {
-        if (isReady) send(type, data)
+        const link = getLinkSettings()
+        // a computer that is not linked has nothing to tell
+        if (!link.enabled || !link.role) return
+        if (!isReady) return reportDelivery(false)
+        request(type, data, DELIVERY_TIMEOUT)
+            .then(() => reportDelivery(true))
+            .catch(() => reportDelivery(false))
     })
+}
+
+const DELIVERY_TIMEOUT = 5000
+let lastNotReceived = 0
+function reportDelivery(ok: boolean) {
+    const time = Date.now()
+    linkDelivery.set({ ok, time })
+    setTimeout(() => linkDelivery.update((a) => (a?.time === time ? null : a)), ok ? 2500 : 8000)
+    if (ok || time - lastNotReceived < 4000) return
+    lastNotReceived = time
+    newToast(translateText("link.not_received", null, [getLinkedName()]))
 }
 
 // PAIRING
@@ -276,7 +296,6 @@ export function receiveLinkStatus(status: LinkStatus) {
     linkStatus.set({ ...status, peer: status.peer || (status.state === "off" ? undefined : previousPeer) })
 
     closeSession(isHost)
-    watchControl(status.state === "connected")
 
     if (status.state !== "connected") {
         // what is on the screens stays there
@@ -309,7 +328,7 @@ async function connectToHost(current: number, peer: { id: string; name: string }
         if (current !== session) return
         if (isNew) updateLinkSettings({ known: [...(getLinkSettings().known || []), peer.id] })
 
-        const live = await request<LinkLive & { message?: any }>("SYNCED", { share })
+        const live = await request<LinkLive & { message?: any; stage?: StageLayoutPayload }>("SYNCED", { share })
         if (current !== session) return
         linkProgress.set(null)
         ready(share)
@@ -325,6 +344,7 @@ async function connectToHost(current: number, peer: { id: string; name: string }
             // the last song of another service should not stay there
             if (isFollowing() && (live.slide || (switched && !live.unsupported))) await showLinkedSlide()
             if (live.message !== undefined) receiveStageMessage(live.message)
+            if (live.stage) receiveStageLayouts(live.stage)
             if (isFollowing() && get(outLocked)) tellFollower("locked")
         }
         sendLive(true)
@@ -397,10 +417,11 @@ const getReceivers = (): { [type: string]: (data: any) => any } => ({
     // the client has compared everything
     SYNCED: (data) => {
         ready(data?.share !== false)
-        return { ...getLive(), message: getStageMessage() }
+        sentStage = ""
+        return { ...getLive(), message: getStageMessage(), stage: getStageLayoutPayload(get(stageShows), get(outputs)) }
     },
     MESSAGE: receiveStageMessage,
-    CONTROL: (data) => (data?.holder === "host" || data?.holder === "client" ? setControl(data.holder, false) : undefined),
+    STAGE_LAYOUTS: receiveStageLayouts,
     NUMPAD: (data) => (isNumpadFunction(data?.action) ? runNumpadAction(data.action) : undefined),
     LIVE: receiveLive,
     SINGER: receiveSinger
@@ -450,7 +471,8 @@ function getLive(): LinkLive {
         ...(slide && !supported ? { unsupported: true } : {}),
         projectId: get(activeProject) || undefined,
         modified: supported && slide.id !== "temp" ? getModified(slide.id) : undefined,
-        following: isFollowing() && !get(outLocked)
+        following: isFollowing() && !get(outLocked),
+        mark: getStageMark()
     }
 }
 
@@ -493,6 +515,13 @@ async function receiveLive(live: LinkLive & { infoOnly?: boolean }) {
 
 // show what the other computer shows, on the outputs of this computer
 export async function showLinkedSlide() {
+    await showLinkedSlideNow()
+    // "next unseen" is where the other computer has reached, also when this one came in later or was run by hand
+    const mark = get(linkLive)?.mark
+    if (mark && isFollowing()) adoptStageMark(mark)
+}
+
+async function showLinkedSlideNow() {
     const live = get(linkLive)
     if (!live || live.unsupported || get(outLocked)) return
 

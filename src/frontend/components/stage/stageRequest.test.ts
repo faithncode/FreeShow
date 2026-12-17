@@ -390,3 +390,27 @@ describe("the order of the song is changed while it is shown", () => {
     })
 })
 
+
+describe("a mark taken from the other computer", () => {
+    it("is where the song has been reached, and going back does not move it", () => {
+        const { requests, mainShows, stanza } = setup("verse2")
+        const key = requests.getMark().song
+        expect(key).toContain("song:")
+
+        requests.adoptMark(key, 3)
+        expect(requests.getMark()).toEqual({ song: key, mark: 3 })
+
+        mainShows(stanza("verse3"))
+        expect(requests.getMark().mark).toBe(3)
+    })
+    it("goes on from there for the next stanza", () => {
+        const { requests, mainShows, stanza, shown } = setup("verse1")
+        mainShows(stanza("chorus"))
+        const key = requests.getMark().song
+        // the other computer has been to the bridge, so nothing after the chorus is new anymore
+        requests.adoptMark(key, 4)
+        mainShows(stanza("verse2"))
+        requests.next()
+        expect(shown().groupId).not.toBe("bridge")
+    })
+})

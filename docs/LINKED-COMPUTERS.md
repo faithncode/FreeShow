@@ -48,15 +48,17 @@ When FreeShow opens on the laptop, it tries the computers it was paired with bef
 
 If none answers, a notice lists the computers it tried, with buttons to switch or open the settings. It goes away by itself when one is found. Nothing happens if the link is turned off.
 
-### Main computer's stage on the laptop
+### The stage monitor of the main computer on the laptop
 
-The laptop can show the stage screen of the main computer on its own stage monitor, so the main computer needs no cable for it. In the link bar, press **Main computer's stage**. The first time, choose the stage layout in the preview under the buttons; it is remembered. Press it again to go back to the laptop's own view of the song. It only shows while the laptop is connected, and the laptop's own view is underneath, so a lost link never leaves the monitor empty.
+While **Following** is on, the laptop's stage monitor is the main computer's: the stage layouts are copied from the main computer, and the stage output of the laptop shows the layout the main computer's stage monitor shows. When something is changed on the main computer (a layout, or which layout its stage monitor uses), the laptop changes with it. Layouts that only exist on the laptop are kept, and the laptop's screens stay its own. Only the layouts of the main computer go to the laptop, never the other way.
 
-The main computer has to have its stage page on (Settings > Connection > Stage), and a stage layout to choose. It uses port 5511 unless the laptop's link settings have another `stagePort`.
+**Next unseen** is the same on both too: the laptop takes the furthest stanza the main computer has reached, also when it follows again after being run by hand or joins in the middle of a song.
 
-### Taking over
+**Following** off is the laptop's own control: it shows what the operator picks, and the main computer is not changed.
 
-**Take control** (laptop, in the link bar) makes the laptop run the main screen: the main computer follows what the laptop shows, and shows a note that the laptop is running it, with **Take back**. **Give control back** on the laptop, or **Take back** on the main computer, ends it at once. Both computers show who is in control. If the link is lost for 10 seconds, the main computer has the control again on both.
+### Did it arrive
+
+What is done on one computer for the other (a stanza, a numpad key, a message to the stage) is confirmed: **Received by (name)** shows in the link bar for a moment. If it did not arrive, or the link is down, a red **Not received by (name): check the link** shows and stays for 8 seconds, with a message in the corner. A popup also tells when the link is lost.
 
 ### Numpad
 

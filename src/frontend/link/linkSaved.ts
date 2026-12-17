@@ -20,11 +20,6 @@ export interface LinkConnections extends LinkConnection {
     role?: Role
     enabled?: boolean
     follow?: boolean
-    // what the stage monitor of this computer shows: its own view of the song, or the stage screen of the main computer
-    stageMode?: "own" | "main"
-    stagePort?: number
-    // set while the main computer's stage screen is used, read by the output window
-    stageUrl?: string
     saved?: SavedComputer[]
     // last used when another role is chosen, so the code is still the same when going back
     roles?: { [role: string]: LinkConnection }

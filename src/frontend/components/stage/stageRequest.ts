@@ -152,6 +152,16 @@ export function createStageRequests(options: Options) {
 
     return {
         touch,
+        // the furthest stanza reached, so another computer can use the same one
+        getMark: () => {
+            // up to date even if the main screen just changed
+            trackMain(options.getLive())
+            return { song: markSong, mark: mainMark }
+        },
+        adoptMark(song: string, mark: number) {
+            markSong = song
+            mainMark = mark
+        },
         request(data: Pick<StageRequest, "showId" | "groupId" | "layoutIndex" | "key">) {
             touch()
 

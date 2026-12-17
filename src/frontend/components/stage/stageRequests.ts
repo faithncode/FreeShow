@@ -1,6 +1,6 @@
 import { get } from "svelte/store"
 import { OUTPUT, STAGE } from "../../../types/Channels"
-import { activeShow, outputs, special, stageContext, stagePeekStanza } from "../../stores"
+import { activeShow, outputs, special, stageContext, stageMark, stagePeekStanza } from "../../stores"
 import { toLinked } from "../../link/linkStore"
 import { send } from "../../utils/request"
 import { getActiveOutputs } from "../helpers/output"
@@ -75,6 +75,20 @@ export const stageRequests = createStageRequests({
         send(OUTPUT, ["STAGE_PEEK_STANZA"], request)
     }
 })
+
+// the furthest stanza reached on the main screen: the laptop takes the one of the main computer, so "next unseen" is the same on both
+export type StageMark = { song: string; mark: number }
+export const getStageMark = (): StageMark => stageRequests.getMark()
+export function adoptStageMark(value: StageMark) {
+    if (!value || typeof value.song !== "string" || typeof value.mark !== "number") return
+    const current = stageRequests.getMark()
+    if (current.song === value.song && current.mark === value.mark) return
+
+    stageRequests.adoptMark(value.song, value.mark)
+    const mark = { ...value, time: Date.now() }
+    stageMark.set(mark)
+    send(OUTPUT, ["STAGE_MARK"], mark)
+}
 
 // the song singer requests belong to
 export function getStageSong(): string {

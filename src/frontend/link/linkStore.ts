@@ -15,6 +15,8 @@ export interface LinkLive {
     modified?: number
     // if that computer follows this one
     following?: boolean
+    // the furthest stanza reached, so "next unseen" is the same on both
+    mark?: { song: string; mark: number }
 }
 
 export const linkStatus = writable<LinkStatus>({ state: "off" })
@@ -28,8 +30,8 @@ export const linkAlert = writable<{ reason: LinkAlertReason; name: string; time:
 // no saved computer answers, told to the operator until one does (the names are the ones that were tried)
 export const linkUnpaired = writable<{ names: string[]; time: number } | null>(null)
 
-// who runs the main screen: the main computer or the laptop that took over
-export const linkControl = writable<"host" | "client">("host")
+// if what was done here (a stanza, a numpad key, a message) reached the other computer
+export const linkDelivery = writable<{ ok: boolean; time: number } | null>(null)
 
 // songs left to sync, null when finished
 export const linkProgress = writable<{ done: number; total: number } | null>(null)

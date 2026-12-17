@@ -2,7 +2,7 @@
     import type { Item, LayoutRef, Line, OutSlide } from "../../../../types/Show"
     import { advanceMark, getStanzaRefs, getUpcomingStanza } from "../../../../common/stanza"
     import type { StageItem } from "../../../../types/Stage"
-    import { showsCache, stageContext, stagePeekStanza } from "../../../stores"
+    import { showsCache, stageContext, stageMark, stagePeekStanza } from "../../../stores"
     import { getItemText } from "../../edit/scripts/textStyle"
     import { clone } from "../../helpers/array"
     import Textbox from "../../slide/Textbox.svelte"
@@ -280,15 +280,21 @@
     let lastTrackShowId: string | null = null
 
     // assigned here, so "items" is updated after this
-    $: furthest = trackFurthest(ctxSlide?.id, targetIndex, showRef)
+    $: furthest = trackFurthest(ctxSlide?.id, targetIndex, showRef, $stageMark)
 
-    function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[]): number {
+    let adoptedMarkTime = 0
+    function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[], taken: { song: string; mark: number; time: number } | null): number {
         if (!showId) return furthest
         // it starts again when the order of the song is changed, as it is a place in that order
         const song = `${showId}:${refList.map((r) => r.id).join()}`
         if (song !== lastTrackShowId) {
             furthest = -1
             lastTrackShowId = song
+        }
+        // the other computer has reached this far, a computer that follows it shows the same
+        if (taken && taken.song === song && taken.time !== adoptedMarkTime) {
+            adoptedMarkTime = taken.time
+            furthest = taken.mark
         }
 
         const groupId = idx !== null && idx !== undefined && refList[idx] ? getGroupParentId(refList[idx]) : null

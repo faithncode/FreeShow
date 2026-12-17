@@ -349,6 +349,8 @@ export const drawSettings: Writable<DrawSettings> = writable({}) // {}
 
 // STAGE
 export const stageShows: Writable<StageLayouts> = writable({}) // {default}
+// the furthest stanza reached on the main computer, used by the stage monitor of a computer that follows it
+export const stageMark: Writable<{ song: string; mark: number; time: number } | null> = writable(null)
 
 // SCRIPTURE
 export const scriptures: Writable<{ [key: string]: BibleCategories }> = writable({}) // {default}
@@ -516,6 +518,7 @@ export const $ = {
     events,
     drawSettings,
     stageShows,
+    stageMark,
     stagePeekStanza,
     stageContext,
     stageMessage,

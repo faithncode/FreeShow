@@ -5,9 +5,9 @@
     import { getLiveSlide } from "../components/stage/stageRequests"
     import { activePage, activeProject, activeShow, dictionary, outputs, projects, settingsTab, shows, special } from "../stores"
     import { translateText } from "../utils/language"
-    import { getLinkedName, getLinkStatusText, isFollowing, isStanzaView, setControl, setFollowing, setStageMode, setStanzaView, showLinkedSlide, switchComputer } from "./link"
+    import { getLinkedName, getLinkStatusText, isFollowing, isStanzaView, setFollowing, setStanzaView, showLinkedSlide, switchComputer } from "./link"
     import { getSlideKey } from "./linkMerge"
-    import { linkControl, linkLive, linkNews, linkProgress, linkStatus, type LinkNews } from "./linkStore"
+    import { linkDelivery, linkLive, linkNews, linkProgress, linkStatus, type LinkNews } from "./linkStore"
 
     // what the other computer shows, and if this one follows it
 
@@ -47,7 +47,6 @@
     const getTime = (time: number) => new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 
     $: stanzaView = isStanzaView($special)
-    $: mainStage = link.role === "client" && link.stageMode === "main"
 
     function openSettings() {
         settingsTab.set("connection")
@@ -84,28 +83,17 @@
         {/if}
     </div>
 
-    {#if connected && link.role === "host" && $linkControl === "client"}
-        <div class="control">
-            <span>{translateText("link.control_banner", $dictionary, [name])}</span>
-            <MaterialButton style="padding: 4px 10px;font-size: 0.8em;" variant="outlined" on:click={() => setControl("host")}><T id="link.control_take_back" /></MaterialButton>
+    {#if $linkDelivery}
+        <div class="delivery" class:bad={!$linkDelivery.ok}>
+            {translateText($linkDelivery.ok ? "link.received" : "link.not_received", $dictionary, [name])}
         </div>
     {/if}
 
     <div class="buttons">
-        {#if connected && link.role === "client"}
-            <MaterialButton style="flex: 1;padding: 5px;font-size: 0.75em;" title={$linkControl === "client" ? "link.give_control_tip" : "link.take_control_tip"} isActive={$linkControl === "client"} on:click={() => setControl($linkControl === "client" ? "host" : "client")}>
-                <T id={$linkControl === "client" ? "link.give_control" : "link.take_control"} />
-            </MaterialButton>
-        {/if}
         <MaterialButton style="flex: 1;padding: 5px;font-size: 0.75em;" title="link.stanza_view_tip" isActive={stanzaView} on:click={() => setStanzaView(!stanzaView)}>
             <Icon id="stage" white={stanzaView} size={0.9} />
             <T id="link.stanza_view" />
         </MaterialButton>
-        {#if link.role === "client" && link.enabled}
-            <MaterialButton style="flex: 1;padding: 5px;font-size: 0.75em;" title="link.stage_main_tip" isActive={mainStage} on:click={() => setStageMode(mainStage ? "own" : "main")}>
-                <T id="link.stage_main" />
-            </MaterialButton>
-        {/if}
         {#if saved.length > 1 || (saved.length && !link.enabled)}
             <MaterialButton style="flex: 1;padding: 5px;font-size: 0.75em;" title="link.switch_tip" isActive={switchOpen} on:click={() => (switchOpen = !switchOpen)}>
                 <Icon id="connection" white={switchOpen} size={0.9} />
@@ -119,11 +107,6 @@
             </MaterialButton>
         {/if}
     </div>
-
-    <!-- the same page as on the stage monitor: choose its layout here once -->
-    {#if mainStage && link.stageUrl}
-        <iframe class="stagePreview" title="Main computer stage" src={link.stageUrl}></iframe>
-    {/if}
 
     {#if switchOpen}
         <div class="news">
@@ -149,25 +132,19 @@
 {/if}
 
 <style>
-    .control {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
+    .delivery {
         margin: 0 5px 5px;
-        padding: 5px 8px;
+        padding: 4px 8px;
         border-radius: 4px;
-        border: 1px solid #e74c3c;
         font-size: 0.8em;
+        color: #2ecc71;
+        border: 1px solid #2ecc71;
     }
-    .stagePreview {
-        display: block;
-        width: calc(100% - 10px);
-        margin: 0 5px 5px;
-        aspect-ratio: 16 / 9;
-        border: 1px solid var(--primary-lighter);
-        border-radius: 4px;
-        background-color: black;
+    .delivery.bad {
+        color: #fff;
+        background-color: #c0392b;
+        border-color: #c0392b;
+        font-weight: bold;
     }
     .buttons {
         display: flex;
