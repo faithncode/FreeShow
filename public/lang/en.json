@@ -1631,6 +1631,7 @@
         "data_location": "Data location",
         "recordings_path": "Recordings location",
         "auto_locate_missing_media_files": "Auto locate missing media files",
+        "show_global_group_button": "Show the global groups button in the groups list",
         "popup_before_close": "Enable close confirmation popup",
         "log_song_usage": "Log song usage to a file",
         "auto_error_reporting": "Auto error reporting",

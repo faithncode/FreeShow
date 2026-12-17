@@ -73,6 +73,8 @@
     <!-- <T id="popup.update_manager" /> -->
 </MaterialButton>
 
+<MaterialToggleSwitch label="settings.show_global_group_button" checked={$special.showGlobalGroupButton || false} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "showGlobalGroupButton")} />
+
 <MaterialToggleSwitch label="settings.popup_before_close" checked={$special.showClosePopup || false} defaultValue={false} on:change={(e) => updateSpecial(e.detail, "showClosePopup")} />
 
 <MaterialToggleSwitch label="settings.auto_error_reporting" checked={autoErrorReporting} defaultValue={true} on:change={toggleAutoErrorReporting} />

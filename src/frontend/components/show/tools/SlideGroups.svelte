@@ -1,6 +1,6 @@
 <script lang="ts">
     import { uid } from "uid"
-    import { activePopup, activeShow, alertMessage, cachedShowsData, fullColors, globalGroupViewEnabled, groups, selected, showsCache, templates } from "../../../stores"
+    import { activePopup, activeShow, alertMessage, cachedShowsData, fullColors, globalGroupViewEnabled, groups, selected, showsCache, special, templates } from "../../../stores"
     import { createKeydownHandler } from "../../../utils/clickable"
     import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
@@ -186,6 +186,8 @@
         {/if}
     </div>
 
+    <!-- the global groups button is hidden unless it is turned on in the settings (Other) -->
+    {#if $special.showGlobalGroupButton || (!isLocked && duplicateGroups.length)}
     <FloatingInputs round={!(!isLocked && duplicateGroups.length)}>
         {#if !isLocked && duplicateGroups.length}
             <MaterialButton title="groups.merge_duplicated_groups" on:click={() => mergeDuplicateGroups(showId, duplicateGroups)}>
@@ -193,13 +195,16 @@
                 <T id="groups.merge_duplicated_groups" />
             </MaterialButton>
 
-            <div class="divider"></div>
+            {#if $special.showGlobalGroupButton}<div class="divider"></div>{/if}
         {/if}
 
-        <MaterialButton isActive={displayGlobalGroups} title="groups.toggle_global_group" on:click={() => globalGroupViewEnabled.set(!$globalGroupViewEnabled)}>
-            <Icon style={displayGlobalGroups ? "" : "opacity: 0.8;"} id="groups" white={!displayGlobalGroups} />
-        </MaterialButton>
+        {#if $special.showGlobalGroupButton}
+            <MaterialButton isActive={displayGlobalGroups} title="groups.toggle_global_group" on:click={() => globalGroupViewEnabled.set(!$globalGroupViewEnabled)}>
+                <Icon style={displayGlobalGroups ? "" : "opacity: 0.8;"} id="groups" white={!displayGlobalGroups} />
+            </MaterialButton>
+        {/if}
     </FloatingInputs>
+    {/if}
 </div>
 
 <style>
