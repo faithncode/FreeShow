@@ -1629,6 +1629,7 @@
         "alpha_key": "Alpha key",
         "transparent": "Transparent",
         "invisible_window": "Invisible window",
+        "no_display": "Do not send to a screen (no HDMI)",
         "video_extensions": "Video extensions",
         "image_extensions": "Image extensions",
         "add": "Add",

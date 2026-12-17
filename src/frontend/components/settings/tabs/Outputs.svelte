@@ -387,6 +387,11 @@
 
 <!-- WIP toggle fullscreen (Mac) ?? Only working one time for some reason -->
 
+<!-- the main output stays on, but nothing is sent to a screen (HDMI): the stage monitor can use the display alone -->
+{#if currentOutput && !currentOutput.stageOutput && !(currentOutput.ndi || currentOutput.omt || currentOutput.webrtc || currentOutput.rtmp || currentOutput.blackmagic)}
+    <MaterialToggleSwitch label="settings.no_display" checked={!!currentOutput.invisible} defaultValue={false} on:change={(e) => updateOutput("invisible", e.detail)} />
+{/if}
+
 {#if !currentOutput?.invisible}
     <!-- window -->
     <Title label="settings.window" icon="hdmi" />
