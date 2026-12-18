@@ -284,7 +284,7 @@ export function getStanzaInfos(refs: Ref[], slides: { [key: string]: any } | und
         // a slide called "Verse" with the chorus key is the chorus
         const keyType = getKeyType(key)
         const isMarked = type === "verse" && !!keyType && keyType !== "verse"
-        groups.push({ id: id!, name, index: all[0].layoutIndex ?? 0, key, type: isMarked ? (keyType as StanzaType) : type, number: isMarked ? undefined : byName.number, custom: String(slide.stanzaLabel || "").trim() })
+        groups.push({ id: id!, name, index: all[0].layoutIndex ?? 0, key, type: isMarked ? (keyType as StanzaType) : type, number: isMarked ? undefined : byName.number, custom: getCustomName(slide.stanzaLabel) })
     })
 
     // songs made before had the verse keys in order for everything, so there they don't tell the verse number
@@ -362,4 +362,9 @@ export function carryMark(before: Ref[], after: Ref[], mark: number): number {
     if (!places.length) return -1
     const place = places.reduce((best, i) => (Math.abs(i - mark) < Math.abs(best - mark) ? i : best))
     return getStanzaStart(after[place]!)
+}
+
+// a custom stanza name, anything else than text counts as none
+export function getCustomName(value: unknown): string {
+    return typeof value === "string" ? value.trim() : ""
 }

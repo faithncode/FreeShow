@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Line, SlideData } from "../../../../types/Show"
+    import { getCustomName } from "../../../../common/stanza"
     import { activePopup, activeProject, activeShow, audioRouting, calendars, customScriptureBooks, drawerTabsData, effectsLibrary, projects, scripturesCache, selected, showsCache } from "../../../stores"
     import { renameCalendar } from "../../drawer/calendar/calendars"
     import { clone, removeDuplicates } from "../../helpers/array"
@@ -33,7 +34,7 @@
             })
             list = removeDuplicates(list)
         } else if ($selected.id === "stanza_label") {
-            groupName = $showsCache[selectionData[0]?.showId || $activeShow?.id || ""]?.slides?.[selectionData[0]?.id]?.stanzaLabel?.trim() || ""
+            groupName = getCustomName($showsCache[selectionData[0]?.showId || $activeShow?.id || ""]?.slides?.[selectionData[0]?.id]?.stanzaLabel)
         } else if ($selected.id === "layout") {
             const layoutId = selectionData[0]?.id || ""
             const currentShow = $activeShow?.id || ""

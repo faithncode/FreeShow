@@ -1,4 +1,5 @@
 import { get } from "svelte/store"
+import { pickSubValues, setSubValue } from "../../../common/historyValue"
 import { uid } from "uid"
 import type { Item, Slide, SlideData, Template } from "../../../types/Show"
 import { breakLongLines, removeItemValues } from "../../show/slides"
@@ -197,7 +198,7 @@ function handleUpdate(obj, data, initializing) {
                     if (index === -1) {
                         if (!Array.isArray(keyData[id][key][currentKey][subkey])) keyData[id][key][currentKey][subkey] = []
                         keyData[id][key][currentKey][subkey].push(...replacerValue)
-                    } else keyData[id][key][currentKey][subkey] = replacerValue
+                    } else setSubValue(keyData[id][key][currentKey], subkey, replacerValue)
                     return
                 }
                 if (index === -1) keyData[id][key][currentKey].push(...replacerValue)
@@ -916,14 +917,10 @@ function filterIndexes(data: any, subkey = "", { indexes, keys }) {
     }
 
     if (keys?.length) {
-        filteredData = {}
+        if (subkey) return pickSubValues(data, keys, subkey)
 
-        keys.forEach((key) => {
-            if (subkey) {
-                const subValue = data[key]?.[subkey]
-                filteredData[key] = subValue === undefined ? data[key] : subValue
-            } else filteredData[key] = data[key]
-        })
+        filteredData = {}
+        keys.forEach((key) => (filteredData[key] = data[key]))
     }
 
     return filteredData
