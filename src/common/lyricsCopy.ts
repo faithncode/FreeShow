@@ -1,7 +1,7 @@
 // The text of a song to copy: with the hotkey of each stanza as a <q> line above it,
 // which Quick lyrics reads back, and one blank line between stanzas
 
-import { filterLines, type StanzaLanguage } from "./stanza"
+import { filterLines, getStanzaId, type StanzaLanguage } from "./stanza"
 
 export type CopyStanza = { key: string; lines: string[] }
 
@@ -57,3 +57,33 @@ Never insert a blank line between a Tamil line and its transliteration.
 A blank line is allowed ONLY between stanzas when the original lyrics contain a stanza break.
 
 OUTPUT ONLY THE FINAL TRANSLITERATED LYRICS.`
+
+type Ref = { id: string; type?: string; parent?: { id?: string; layoutIndex?: number }; layoutIndex?: number; data?: { disabled?: boolean } }
+
+// every stanza of the song once, in the order it is first sung
+export function getCopyStanzas(refs: Ref[], slides: { [key: string]: any }, getKey: (index: number) => string): CopyStanza[] {
+    const done = new Set<string>()
+    const list: CopyStanza[] = []
+
+    refs.forEach((ref, index) => {
+        const id = getStanzaId(ref)
+        if (!id || done.has(id) || ref.data?.disabled) return
+        done.add(id)
+
+        const getStart = (a: Ref, i: number) => (a.type === "child" ? a.parent?.layoutIndex : i)
+        const start = getStart(ref, index)
+        const lines = refs
+            .filter((a, i) => getStanzaId(a) === id && getStart(a, i) === start && !a.data?.disabled)
+            .flatMap((a) => slides[a.id]?.items || [])
+            .filter((item: any) => (item.type || "text") === "text")
+            .flatMap((item: any) => item.lines || [])
+            .flatMap((line: any) => (line.text || []).map((a: any) => a.value || "").join("").split("\n"))
+            .map((line: string) => line.trim())
+            .filter(Boolean)
+
+        const isSame = list.some((a) => a.lines.join("\n").toLowerCase() === lines.join("\n").toLowerCase())
+        if (lines.length && !isSame) list.push({ key: getKey(index), lines })
+    })
+
+    return list
+}

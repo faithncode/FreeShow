@@ -49,6 +49,8 @@ export const contextMenuItems: { [key: string]: ContextMenuItem } = {
     delete_col: { label: "actions.delete_col", icon: "delete", iconColor: "#ff5454" },
     import: { label: "actions.import", icon: "import" },
     export: { label: "actions.export", icon: "export" },
+    copy_lyrics: { label: "stage.copy_lyrics", icon: "copy" },
+    copy_lyrics_prompt: { label: "stage.copy_lyrics_prompt", icon: "copy" },
     custom_text: { label: "popup.custom_text", icon: "rename", iconColor: "#6effbe" },
     // DRAWER
     enabledTabs: { label: "context.enabledTabs", items: ["LOAD_enabled_drawer_tabs"] },
@@ -287,8 +289,8 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     // , "changeCategory" ? edit with rename & categories...
     // , "convertToOverlay"
     // , "SEPARATOR", "export"
-    drawer_show_button: ["GROUP_open", "tag_set", "tag_filter", "SEPARATOR", "rename", "duplicate", "delete"], // "GROUP_rename"
-    drawer_show_button_readonly: ["tag_filter"],
+    drawer_show_button: ["GROUP_open", "tag_set", "tag_filter", "SEPARATOR", "copy_lyrics", "copy_lyrics_prompt", "SEPARATOR", "rename", "duplicate", "delete"], // "GROUP_rename"
+    drawer_show_button_readonly: ["tag_filter", "SEPARATOR", "copy_lyrics", "copy_lyrics_prompt"],
     drawer_new_show: ["newShow"],
     // media / audio
     // "play", "play_no_audio", "play_no_filters", "SEPARATOR", "edit",
@@ -352,7 +354,7 @@ export const contextMenuLayouts: { [key: string]: string[] } = {
     project_player: ["remove"],
     // "delete" removed as too many users thought it just removed the show from the project
     // "duplicate" removed as it was people did not get that it only duplicated the reference in project, and not the entire show (keyboard / menu bar shortcuts can be used)
-    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "mark_played", "private"],
+    project_show: ["GROUP_rename_only", "remove", "SEPARATOR", "copy_lyrics", "copy_lyrics_prompt", "SEPARATOR", "mark_played", "private"],
     project_show_placeholder: ["remove"],
     project_show_placeholder_template: ["GROUP_rename_only", "remove"],
     provider_item: ["GROUP_rename_only", "link_provider", "unlink_provider", "SEPARATOR", "remove", "SEPARATOR", "mark_played", "private"],

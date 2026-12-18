@@ -5,8 +5,6 @@
     import { activePopup, activeShow, dictionary, outLocked, outputs, selected, showsCache, showStanzaMenu, special, stageContext, stagePeekStanza } from "../../../stores"
     import { keysToID, sortByName } from "../../helpers/array"
     import { duplicate } from "../../helpers/clipboard"
-    import { getLyricsText, getTransliterationPrompt } from "../../../../common/lyricsCopy"
-    import { newToast } from "../../../utils/common"
     import ArrangementBar from "../ArrangementBar.svelte"
     import { getStanzaShortcutKey, peekStanzaAction, selectSlideByIndex, toggleStageMenuAction } from "../../actions/apiHelper"
     import { translateText } from "../../../utils/language"
@@ -46,12 +44,6 @@
     // the arrangement is chosen here too, as the slide view with its bar is not shown
     $: sortedLayouts = sortByName(keysToID(show?.layouts || {}))
     $: isLocked = !!show?.locked
-
-    // the words with the hotkey of each stanza, to fix or transliterate them somewhere else
-    function copyText(withPrompt: boolean) {
-        const text = withPrompt ? getTransliterationPrompt(stanzas) : getLyricsText(stanzas, language)
-        navigator.clipboard.writeText(text).then(() => newToast("actions.copied"))
-    }
 
     function setLayout(layoutId: string) {
         const showId = song?.id
@@ -172,11 +164,6 @@
                     {#if id === "original"}<T id="stage.filter_both" />{:else}{label}{/if}
                 </button>
             {/each}
-        </div>
-
-        <div class="copy">
-            <button on:click={() => copyText(false)}><T id="stage.copy_lyrics" /></button>
-            <button on:click={() => copyText(true)}><T id="stage.copy_lyrics_prompt" /></button>
         </div>
         <MaterialButton icon="options" title="stanza_text.options" isActive={optionsOpen} on:click={() => (optionsOpen = !optionsOpen)} />
     </div>
@@ -308,24 +295,6 @@
         text-overflow: ellipsis;
         white-space: nowrap;
     }
-    .copy {
-        display: flex;
-        gap: 4px;
-        grid-column: 1 / -1;
-    }
-    .copy button {
-        flex: 1;
-        padding: 6px;
-        cursor: pointer;
-        color: var(--text);
-        background: var(--primary-darker);
-        border: 1px solid var(--primary-lighter);
-        border-radius: 4px;
-    }
-    .copy button:hover {
-        background: var(--hover);
-    }
-
     .languages {
         display: flex;
         flex-shrink: 0;

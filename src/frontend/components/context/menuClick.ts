@@ -1,4 +1,5 @@
 import { get } from "svelte/store"
+import { copyLyrics } from "../stage/copyLyrics"
 import { uid } from "uid"
 import { EXPORT, OUTPUT } from "../../../types/Channels"
 import type { HistoryPages } from "../../../types/History"
@@ -1140,6 +1141,8 @@ const clickActions = {
         activeShow.set(null)
         activeEdit.set({ items: [] })
     },
+    copy_lyrics: (obj: ObjData) => copyLyrics(obj.sel?.data?.map((a: any) => a.id) || [], false),
+    copy_lyrics_prompt: (obj: ObjData) => copyLyrics(obj.sel?.data?.map((a: any) => a.id) || [], true),
     private: (obj: ObjData) => {
         if (!obj.sel) return
 
