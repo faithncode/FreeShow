@@ -1,3 +1,4 @@
+import { getGroupNames, getShownName } from "./stanza"
 import { carryMark, isSameOrder } from "./stanza"
 import { getTextKey } from "./stanza"
 import { describe, expect, it } from "vitest"
@@ -226,5 +227,35 @@ describe("keeping the place when the song is edited while it is shown", () => {
     it("starts over when the slide it was at is deleted", () => {
         expect(carryMark(before, make(["v1", "v2", "b/v2", "c/v2", "v4"]), 4)).toBe(-1)
         expect(carryMark(before, before, -1)).toBe(-1)
+    })
+})
+
+describe("the names in the bars above the song", () => {
+    const ref = (id: string, layoutIndex: number, key = "") => ({ id, layoutIndex, data: key ? { actions: { slide_shortcut: { key } } } : {} })
+    const slides = { c: { group: "Verse" }, v1: { group: "Verse" }, v2: { group: "Verse" } }
+
+    it("are the ones on the stanza cards, so a verse with the chorus key is the chorus", () => {
+        expect(getGroupNames([ref("c", 0, "a"), ref("v1", 1, "q"), ref("v2", 2, "w")], slides)).toEqual({ c: "Chorus", v1: "Verse 1", v2: "Verse 2" })
+    })
+
+    it("gives the slides joined into one stanza the same name", () => {
+        const numbered = { a: { group: "Verse 1" }, b: { group: "Verse 1" } }
+        const joined = [ref("a", 0), { id: "b", type: "child", layoutIndex: 1, parent: { id: "a", layoutIndex: 0 }, data: {} }]
+        expect(getGroupNames(joined, numbered)).toEqual({ a: "Verse 1", b: "Verse 1" })
+    })
+})
+
+describe("one name everywhere", () => {
+    const ref = (id: string, layoutIndex: number) => ({ id, layoutIndex, data: {} })
+
+    it("leaves groups that are not stanzas as they were, unless named for this song", () => {
+        const slides = { s: { group: "Slide" }, n: { group: "Slide", stanzaLabel: "Welcome" } }
+        expect(getGroupNames([ref("s", 0), ref("n", 1)], slides)).toEqual({ n: "Welcome" })
+    })
+
+    it("has a short form for the small labels", () => {
+        expect(getShownName("Verse", "Chorus")).toBe("Chorus")
+        expect(getShownName("V", "Chorus")).toBe("C")
+        expect(getShownName("V", "Verse 2")).toBe("V2")
     })
 })

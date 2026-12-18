@@ -1,5 +1,7 @@
 <script lang="ts">
     import { uid } from "uid"
+    import { getGroupNames } from "../../../../common/stanza"
+    import { getSongRefs } from "../../stage/stanzaRefs"
     import { activePopup, activeShow, alertMessage, cachedShowsData, fullColors, globalGroupViewEnabled, groups, selected, showsCache, special, templates } from "../../../stores"
     import { createKeydownHandler } from "../../../utils/clickable"
     import { newToast } from "../../../utils/common"
@@ -21,6 +23,8 @@
     $: showId = $activeShow?.id || ""
     $: allShowGroups = getSlideGroups(showId, $showsCache, $cachedShowsData)
     $: showGroups = allShowGroups.filter((a) => a.group !== ".")
+    // named as on the stanza cards
+    $: stanzaNames = $showsCache[showId] ? getGroupNames(getSongRefs(showId), $showsCache[showId].slides) : ({} as { [id: string]: string })
 
     $: currentShow = $showsCache[showId]
     $: duplicateGroups = getDuplicateGroups(currentShow?.slides, showGroups)
@@ -114,7 +118,7 @@
                                     <span class="info template" data-title={translateText("groups.global")}><Icon id="bind" size={0.6} white /></span>
                                 {/if}
 
-                                {slide.group === "." ? "" : slide.group || "—"}
+                                {slide.group === "." ? "" : stanzaNames[slide.id] || slide.group || "—"}
 
                                 {#if groupCount > 1}<span class="info shortcut" style="opacity: 0.5;font-style: initial;">{groupCount}</span>{/if}
                             </p>

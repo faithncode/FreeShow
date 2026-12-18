@@ -1,5 +1,7 @@
 <script lang="ts">
     import { uid } from "uid"
+    import { getGroupNames } from "../../../common/stanza"
+    import { getSongRefs } from "../stage/stanzaRefs"
     import { cachedShowsData, outputs, showsCache } from "../../stores"
     import { clone } from "../helpers/array"
     import { history, updateOutputSlideIndexes } from "../helpers/history"
@@ -27,7 +29,9 @@
     // in the order they are used, then the ones that are not
     $: groupList = [...new Set([...order.map((a) => a.id), ...allGroups.map((a) => a.id)])].filter((id) => groupData[id])
 
-    const getName = (data: any, id: string) => data[id]?.group || "—"
+    // named as on the stanza cards, so a verse with the chorus key reads "Chorus" here too
+    $: names = currentShow ? getGroupNames(getSongRefs(showId, layoutId), currentShow.slides) : {}
+    const getName = (data: any, id: string, stanzaNames: { [id: string]: string }) => stanzaNames[id] || data[id]?.group || "—"
     const getColor = (data: any, id: string) => data[id]?.color || ""
 
     // the place in the arrangement that is on the main screen
@@ -118,7 +122,7 @@
             <div class="chips">
                 {#each groupList as id (id)}
                     <button class="chip" style="--color: {getColor(groupData, id) || 'var(--primary-lighter)'};" draggable={!locked} disabled={locked} data-group={id} on:dragstart={(e) => dragStart(e, id)} on:dragend={dragEnd} on:click|stopPropagation={() => add(id)}>
-                        {getName(groupData, id)}
+                        {getName(groupData, id, names)}
                     </button>
                 {/each}
             </div>
@@ -131,7 +135,7 @@
             <div class="chips order" role="list" on:dragover={(e) => dragOver(e)} on:drop={drop}>
                 {#each order as entry, i (i)}
                     <span class="chip placed" class:live={i === liveIndex} class:before={dropAt === i} class:after={dropAt === order.length && i === order.length - 1} style="--color: {getColor(groupData, entry.id) || 'var(--primary-lighter)'};" role="listitem" draggable={!locked} data-index={i} on:dragstart={(e) => dragStart(e, entry.id, i)} on:dragend={dragEnd} on:dragover={(e) => dragOver(e, i)}>
-                        {getName(groupData, entry.id)}
+                        {getName(groupData, entry.id, names)}
                         {#if !locked && order.length > 1}
                             <button class="remove" data-title="remove" on:click|stopPropagation={() => save(removeFromArrangement(order, i))}>✕</button>
                         {/if}

@@ -1,3 +1,4 @@
+import { getGroupNames, getShownName, joinStanzas } from "../../../common/stanza"
 import type { LayoutRef, Line, Show } from "../../../types/Show"
 import { clone, keysToID } from "./helpers"
 
@@ -58,12 +59,16 @@ export function getGroupName({ show, showId }: { show: Show; showId: string }, s
         slides = slides.sort((a, b) => layoutSlides.indexOf(a.id) - layoutSlides.indexOf(b.id))
     }
 
-    // different slides with same name
-    let currentSlide = show.slides?.[slideID] || {}
-    let allSlidesWithSameGroup = slides.filter((a) => a.group === currentSlide.group)
-    let currentIndex = allSlidesWithSameGroup.findIndex((a) => a.id === slideID)
-    let currentGroupNumber = allSlidesWithSameGroup.length > 1 ? " " + (currentIndex + 1) : ""
-    name += currentGroupNumber
+    // stanzas are named as on their cards, the same everywhere
+    const cardName = getGroupNames(joinStanzas(getLayoutRef(show, showId) as any, show.slides || {}), show.slides)[slideID]
+    if (cardName) name = getShownName(name, cardName)
+    else {
+        // different slides with same name
+        let currentSlide = show.slides?.[slideID] || {}
+        let allSlidesWithSameGroup = slides.filter((a) => a.group === currentSlide.group)
+        let currentIndex = allSlidesWithSameGroup.findIndex((a) => a.id === slideID)
+        if (allSlidesWithSameGroup.length > 1) name += " " + (currentIndex + 1)
+    }
 
     // same group - count
     let layoutRef = getLayoutRef(show, showId)

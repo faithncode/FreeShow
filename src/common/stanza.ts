@@ -368,3 +368,16 @@ export function carryMark(before: Ref[], after: Ref[], mark: number): number {
 export function getCustomName(value: unknown): string {
     return typeof value === "string" ? value.trim() : ""
 }
+
+// the name of every group of the song as the stanza cards show it, by the id of its slide
+export function getGroupNames(refs: Ref[], slides: { [key: string]: any } | undefined): { [id: string]: string } {
+    // other groups (like the slides of a presentation) keep their names
+    const stanzas = getStanzaInfos(refs, slides).filter((a) => a.type !== "other" || getCustomName(slides?.[a.id]?.stanzaLabel))
+    const labels = Object.fromEntries(stanzas.map((a) => [a.id, a.label]))
+    return Object.fromEntries(refs.filter((ref) => labels[getStanzaId(ref)!]).flatMap((ref) => [[ref.id, labels[getStanzaId(ref)!]!], [getStanzaId(ref)!, labels[getStanzaId(ref)!]!]]))
+}
+
+// the name on the card, or its short form when only a letter was asked for: "V2"
+export function getShownName(asked: string, name: string) {
+    return asked.length === 1 ? name[0] + (name.match(/ (\d+)$/)?.[1] || "") : name
+}

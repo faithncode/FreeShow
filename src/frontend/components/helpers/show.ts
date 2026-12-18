@@ -1,4 +1,5 @@
 import { get } from "svelte/store"
+import { getGroupNames, getShownName, joinStanzas } from "../../../common/stanza"
 import type { Item, Show, ShowList, Shows, Slide, TrimmedShow, TrimmedShows } from "../../../types/Show"
 import { activeEdit, activeFocus, activePage, activeProject, activeShow, cachedShowsData, customMetadata, dictionary, focusMode, groupNumbers, groups, projects, refreshEditSlide, selected, shows, showsCache, sorted, sortedShowsList } from "../../stores"
 import { translateText } from "../../utils/language"
@@ -132,16 +133,20 @@ export function getGroupName({ show, showId }: { show: Show | null; showId: stri
     if (name === null) return name // child slide
 
     if (!name?.length) name = layoutNumber ? "—" : ""
+
+    // stanzas are named as on their cards, the same everywhere
+    const cardName = getGroupNames(joinStanzas(getLayoutRef(showId), show.slides || {}), show.slides)[slideID]
+    if (cardName) name = getShownName(name, cardName)
     if (!get(groupNumbers)) return name
 
-    let slides = getSortedLayoutSlides(show)
-
     // different slides with same name
-    const currentSlide = show.slides?.[slideID] || {}
-    const allSlidesWithSameGroup = slides.filter((a) => a.group === currentSlide.group)
-    const currentIndex = allSlidesWithSameGroup.findIndex((a) => a.id === slideID)
-    const currentGroupNumber = allSlidesWithSameGroup.length > 1 ? " " + (currentIndex + 1) : ""
-    name += currentGroupNumber
+    if (!cardName) {
+        const slides = getSortedLayoutSlides(show)
+        const currentSlide = show.slides?.[slideID] || {}
+        const allSlidesWithSameGroup = slides.filter((a) => a.group === currentSlide.group)
+        const currentIndex = allSlidesWithSameGroup.findIndex((a) => a.id === slideID)
+        if (allSlidesWithSameGroup.length > 1) name += " " + (currentIndex + 1)
+    }
 
     // same group - count
     const layoutRef = getLayoutRef(showId)
