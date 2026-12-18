@@ -27,7 +27,7 @@ function getLiveStanza(): LiveStanza {
 
     const refs = getSongRefs(slide.id, slide.layout)
     const ref = refs[slide.index ?? -1]
-    return { showId: slide.id, groupId: (ref?.type === "child" ? ref.parent?.id : ref?.id) || null, index: slide.index ?? -1, refs }
+    return { showId: slide.id, layout: slide.layout || _show(slide.id).get("settings.activeLayout"), groupId: (ref?.type === "child" ? ref.parent?.id : ref?.id) || null, index: slide.index ?? -1, refs }
 }
 
 // the song the stage works with when nothing is on the main screen: the last one shown (so clearing keeps it), or the one opened
@@ -62,7 +62,7 @@ function getContextStanza(): LiveStanza {
     updateContext()
     const context = get(stageContext)
     if (!context) return null
-    return { showId: context.id, groupId: null, index: -1, refs: getSongRefs(context.id, context.layout) }
+    return { showId: context.id, layout: context.layout || _show(context.id).get("settings.activeLayout"), groupId: null, index: -1, refs: getSongRefs(context.id, context.layout) }
 }
 
 export const stageRequests = createStageRequests({

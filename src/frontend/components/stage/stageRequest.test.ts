@@ -437,3 +437,28 @@ describe("a mark taken from the other computer", () => {
         expect(shown().groupId).not.toBe("bridge")
     })
 })
+
+describe("a group is changed while the song is shown", () => {
+    const make = (order: string[]) => order.map((id, layoutIndex) => ({ id, layoutIndex }))
+    const before = make(["verse1", "chorus", "verse2", "bridge"])
+    // the chorus slide got a new id
+    const after = make(["verse1", "prechorus", "verse2", "bridge"])
+
+    it("keeps how far the song has been", () => {
+        const { requests, mainShows, shown } = setup("verse2", before)
+        requests.getMark()
+        mainShows({ showId: "song", groupId: "verse1", index: 0, refs: before })
+        mainShows({ showId: "song", groupId: "verse1", index: 0, refs: after })
+        requests.next()
+
+        expect(shown()).toMatchObject({ groupId: "bridge" })
+    })
+
+    it("starts over when another arrangement is chosen", () => {
+        const { requests, mainShows } = setup("verse2", before)
+        mainShows({ showId: "song", layout: "a", groupId: "verse2", index: 2, refs: before })
+        mainShows({ showId: "song", layout: "b", groupId: "verse1", index: 0, refs: make(["verse1", "verse2", "bridge"]) })
+
+        expect(requests.getMark().mark).toBe(0)
+    })
+})

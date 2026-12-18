@@ -1,3 +1,5 @@
+import { carryMark, isSameOrder } from "./stanza"
+import { getTextKey } from "./stanza"
 import { describe, expect, it } from "vitest"
 import { findKeyIndex, getSlideKey, applyStageText, filterLines, fixLineBreaks, getStanzaUses, findStanzaByKey, getStanzaId, getStanzaIndexes, getStanzaInfos, getStanzaRefs, getStanzaStep, joinStanzaItems, joinStanzas } from "./stanza"
 
@@ -173,3 +175,56 @@ describe("keys of a stanza that comes again", () => {
     })
 })
 
+
+describe("redrawing the stage text", () => {
+    const item = (value: string, style = "") => ({ type: "text", style: "top:0", lines: [{ align: "", text: [{ value, style }] }] })
+
+    it("changes when the words or their style change, so an edit shows without moving away", () => {
+        expect(getTextKey([item("Avar")])).not.toBe(getTextKey([item("Avar ZZZ")]))
+        expect(getTextKey([item("Avar")])).not.toBe(getTextKey([item("Avar", "color:red")]))
+    })
+
+    it("stays the same for the same text, so it is not redrawn for nothing", () => {
+        expect(getTextKey([item("Avar")])).toBe(getTextKey([item("Avar")]))
+        expect(getTextKey(undefined)).toBe(getTextKey([]))
+    })
+})
+
+describe("keeping the place when the song is edited while it is shown", () => {
+    // "id/parent" is a slide inside the stanza of "parent"
+    const make = (list: string[]) =>
+        list.map((entry, layoutIndex) => {
+            const [id, parent] = entry.split("/")
+            return parent ? { id: id!, type: "child", layoutIndex, parent: { id: parent, layoutIndex: list.findIndex((a) => a === parent) } } : { id: id!, layoutIndex }
+        })
+    const before = make(["v1", "v2", "b/v2", "c/v2", "v3", "d/v3", "v4"])
+
+    it("stays when a slide in the middle gets its own group, even though it gets a new id", () => {
+        const after = make(["v1", "v2", "new", "c/new", "v3", "d/v3", "v4"])
+        expect(isSameOrder(before, after)).toBe(true)
+        expect(carryMark(before, after, 4)).toBe(4)
+    })
+
+    it("stays when the slide it was at gets a new id", () => {
+        const after = make(["v1", "v2", "b/v2", "c/v2", "new", "d/new", "v4"])
+        expect(carryMark(before, after, 4)).toBe(4)
+    })
+
+    it("is the start of the stanza it is in after two are joined", () => {
+        const after = make(["v1", "v2", "b/v2", "c/v2", "v3/v2", "d/v2", "v4"])
+        expect(carryMark(before, after, 4)).toBe(1)
+    })
+
+    it("follows the slide when slides are added, removed or moved before it", () => {
+        expect(carryMark(before, make(["extra", "v1", "v2", "b/v2", "c/v2", "v3", "d/v3", "v4"]), 4)).toBe(5)
+        expect(carryMark(before, make(["v2", "b/v2", "c/v2", "v3", "d/v3", "v4"]), 4)).toBe(3)
+        const moved = make(["v3", "d/v3", "v1", "v2", "b/v2", "c/v2", "v4"])
+        expect(isSameOrder(before, moved)).toBe(false)
+        expect(carryMark(before, moved, 4)).toBe(0)
+    })
+
+    it("starts over when the slide it was at is deleted", () => {
+        expect(carryMark(before, make(["v1", "v2", "b/v2", "c/v2", "v4"]), 4)).toBe(-1)
+        expect(carryMark(before, before, -1)).toBe(-1)
+    })
+})

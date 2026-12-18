@@ -336,3 +336,30 @@ export function getLabelLine(line: string): string {
         .trim()
     return /^(verse|stanza|saranam|charanam|chorus|refrain|pallavi|anu\s*pallavi|intro|outro|bridge|pre[\s-]?chorus|சரணம்|பல்லவி|அனு\s*பல்லவி)\s*\d{0,2}$/i.test(text) ? text : ""
 }
+
+// the stage only redraws when this changes: an edit of the words has to change it
+export function getTextKey(items: any[] | undefined): string {
+    return JSON.stringify((items || []).map((item) => [item?.style, item?.align, item?.lines]))
+}
+
+// THE PLACE WHEN THE SONG IS EDITED
+// the furthest stanza reached is a place in the order of the song, so it has to be found again after an edit
+
+// every slide is where it was, some possibly with a new id (a change of groups can give a slide one)
+export function isSameOrder(before: Ref[], after: Ref[]): boolean {
+    if (before.length !== after.length) return false
+    const known = new Set(before.map((ref) => ref.id))
+    return after.every((ref, i) => ref.id === before[i]!.id || !known.has(ref.id))
+}
+
+// -1 (start over) only when the slide it was at is gone
+export function carryMark(before: Ref[], after: Ref[], mark: number): number {
+    if (mark < 0 || !before[mark]) return -1
+    if (isSameOrder(before, after)) return getStanzaStart(after[mark]!)
+
+    // slides were added, removed or moved: the closest place the same slide is now
+    const places = after.map((ref, i) => (ref.id === before[mark]!.id ? i : -1)).filter((i) => i >= 0)
+    if (!places.length) return -1
+    const place = places.reduce((best, i) => (Math.abs(i - mark) < Math.abs(best - mark) ? i : best))
+    return getStanzaStart(after[place]!)
+}

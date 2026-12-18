@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Item, LayoutRef, Line, OutSlide } from "../../../../types/Show"
-    import { advanceMark, getStanzaRefs, getUpcomingStanza } from "../../../../common/stanza"
+    import { advanceMark, carryMark, getStanzaRefs, getTextKey, getUpcomingStanza } from "../../../../common/stanza"
     import type { StageItem } from "../../../../types/Stage"
     import { showsCache, stageContext, stageMark, stagePeekStanza } from "../../../stores"
     import { getItemText } from "../../edit/scripts/textStyle"
@@ -277,20 +277,21 @@
     // furthest stanza reached in the song: going back (like to a chorus) does not move it,
     // only the first stanza starts the song again
     let furthest = -1
-    let lastTrackShowId: string | null = null
+    let lastTrack = { song: "", showId: "", layout: "", refs: [] as LayoutRef[] }
 
     // assigned here, so "items" is updated after this
-    $: furthest = trackFurthest(ctxSlide?.id, targetIndex, showRef, $stageMark)
+    $: furthest = trackFurthest(ctxSlide?.id, ctxSlide?.layout || $showsCache[ctxSlide?.id || ""]?.settings?.activeLayout || "", targetIndex, showRef, $stageMark)
 
     let adoptedMarkTime = 0
-    function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[], taken: { song: string; mark: number; time: number } | null): number {
+    function trackFurthest(showId: string | undefined, layout: string, idx: number | null, refList: LayoutRef[], taken: { song: string; mark: number; time: number } | null): number {
         if (!showId) return furthest
-        // it starts again when the order of the song is changed, as it is a place in that order
+        // a place in the order of the song, so it is found again when the song is edited
         const song = `${showId}:${refList.map((r) => r.id).join()}`
-        if (song !== lastTrackShowId) {
-            furthest = -1
-            lastTrackShowId = song
+        if (song !== lastTrack.song) {
+            const isSame = showId === lastTrack.showId && layout === lastTrack.layout
+            furthest = isSame ? carryMark(lastTrack.refs, refList, furthest) : -1
         }
+        if (refList.length) lastTrack = { song, showId, layout, refs: refList }
         // the other computer has reached this far, a computer that follows it shows the same
         if (taken && taken.song === song && taken.time !== adoptedMarkTime) {
             adoptedMarkTime = taken.time
@@ -411,10 +412,11 @@
     const waitDuration = 200
     let timeout: NodeJS.Timeout | null = null
     let prevItemsKey = ""
-    $: tempContentKey = ctxSlide?.id === "temp" ? JSON.stringify(slide?.items || []) : ""
+    // the words themselves, so an edit of what is shown is drawn right away
+    $: contentKey = getTextKey(items)
     // a whole stanza stays the same until another stanza is shown
     $: wholeStanza = !!groupRefs.length && stageItem?.highlightCurrentLine === false && !isSingleGroupShow(showRef)
-    $: itemsKey = `${(wholeStanza ? groupRefs[0].id : slideId) || ctxSlide?.id || ""}_${slideOffset}_${itemNumber}_${stageItem?.invertItems ? 1 : 0}_${style ? 1 : 0}_${wholeStanza ? "" : (slide?.items || []).length}_${stageItem?.showGroupLines ? 1 : 0}_${stageItem?.showGroupLines ? (wholeStanza ? groupRefs[0].layoutIndex : targetIndex) : ""}_${stageItem?.highlightCurrentLine !== false ? 1 : 0}_${stageItem?.lineFilter || "both"}_${stageItem?.showNextUnseen ? 1 : 0}_${stageItem?.nextStanzaLines ?? 2}_${isPeeking ? effectiveTargetIndex : ""}_${queuedGroupId || ""}_${stageIndex ?? ""}_${request?.mark ?? furthest}_${tempContentKey}`
+    $: itemsKey = `${(wholeStanza ? groupRefs[0].id : slideId) || ctxSlide?.id || ""}_${slideOffset}_${itemNumber}_${stageItem?.invertItems ? 1 : 0}_${style ? 1 : 0}_${wholeStanza ? "" : (slide?.items || []).length}_${stageItem?.showGroupLines ? 1 : 0}_${stageItem?.showGroupLines ? (wholeStanza ? groupRefs[0].layoutIndex : targetIndex) : ""}_${stageItem?.highlightCurrentLine !== false ? 1 : 0}_${stageItem?.lineFilter || "both"}_${stageItem?.showNextUnseen ? 1 : 0}_${stageItem?.nextStanzaLines ?? 2}_${isPeeking ? effectiveTargetIndex : ""}_${queuedGroupId || ""}_${stageIndex ?? ""}_${request?.mark ?? furthest}_${contentKey}`
     $: if (items && itemsKey !== prevItemsKey) {
         prevItemsKey = itemsKey
         preloadItems()

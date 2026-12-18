@@ -5,7 +5,7 @@
 // Nothing here changes the main screen. It all ends when the main screen reaches the same stanza,
 // when synced manually, or when the singer has been idle, and it never changes the point the main screen has reached.
 
-import { advanceMark, getUpcomingStanza, getUseStart } from "../../../common/stanza"
+import { advanceMark, carryMark, getStanzaId, getUpcomingStanza, getUseStart, isSameOrder } from "../../../common/stanza"
 
 export { advanceMark }
 
@@ -27,7 +27,7 @@ export type StageRequest = {
 
 type SlideRef = { id: string; type?: string; parent?: { id?: string; layoutIndex?: number }; layoutIndex?: number; data?: { disabled?: boolean } }
 
-export type LiveStanza = { showId: string; groupId: string | null; index: number; refs: SlideRef[] } | null
+export type LiveStanza = { showId: string; layout?: string; groupId: string | null; index: number; refs: SlideRef[] } | null
 
 export type NextStanza = { groupId: string; layoutIndex: number; bySlide?: boolean } | null
 
@@ -91,18 +91,24 @@ export function createStageRequests(options: Options) {
     // furthest stanza reached on the main screen
     let mainMark = -1
     let markSong = ""
+    // the song as it was last seen on the main screen
+    let tracked: { showId: string; layout: string; refs: SlideRef[] } | null = null
 
     function trackMain(live: LiveStanza) {
         if (!live) return
-        // the mark is a place in the order of the song, so it starts again when that order is changed
+        // the mark is a place in the order of the song, so it is found again when the song is edited
         const song = `${live.showId}:${live.refs.map((a) => a.id).join()}`
+        const layout = live.layout || ""
         if (song !== markSong) {
-            // where the stage was ahead to is not the same place anymore
-            const changedOrder = markSong.startsWith(`${live.showId}:`)
-            mainMark = -1
+            const changed = markSong.startsWith(`${live.showId}:`)
+            const before = tracked?.showId === live.showId && tracked.layout === layout ? tracked.refs : null
+            mainMark = before ? carryMark(before, live.refs, mainMark) : -1
             markSong = song
-            if (changedOrder && current) sync()
+            // where the stage was ahead to can be another place now
+            const isKept = !!before && !!current && isSameOrder(before, live.refs) && getStanzaId(live.refs[current.layoutIndex]) === current.groupId
+            if (changed && current && !isKept) sync()
         }
+        if (live.refs.length) tracked = { showId: live.showId, layout, refs: live.refs }
         mainMark = advanceMark(live.refs, mainMark, live.groupId, live.index)
     }
 

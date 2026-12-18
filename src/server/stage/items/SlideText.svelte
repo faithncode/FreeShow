@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Item, LayoutRef, Line, OutSlide } from "../../../types/Show"
-    import { advanceMark, getStanzaRefs, getUpcomingStanza } from "../../../common/stanza"
+    import { advanceMark, carryMark, getStanzaRefs, getUpcomingStanza } from "../../../common/stanza"
     import { getStyleResolution } from "../../common/util/getStyleResolution"
     import { clone } from "../../common/util/helpers"
     import Main from "../components/Main.svelte"
@@ -288,19 +288,20 @@
     // furthest stanza reached in the song: going back (like to a chorus) does not move it,
     // only the first stanza starts the song again
     let furthest = -1
-    let lastTrackShowId: string | null = null
+    let lastTrack = { song: "", showId: "", layout: "", refs: [] as LayoutRef[] }
 
     // assigned here, so "items" is updated after this
-    $: furthest = trackFurthest(ctxSlide?.id, targetIndex, showRef)
+    $: furthest = trackFurthest(ctxSlide?.id, ctxSlide?.layout || $showsCache[ctxSlide?.id || ""]?.settings?.activeLayout || "", targetIndex, showRef)
 
-    function trackFurthest(showId: string | undefined, idx: number | null, refList: LayoutRef[]): number {
+    function trackFurthest(showId: string | undefined, layout: string, idx: number | null, refList: LayoutRef[]): number {
         if (!showId) return furthest
-        // it starts again when the order of the song is changed, as it is a place in that order
+        // a place in the order of the song, so it is found again when the song is edited
         const song = `${showId}:${refList.map((r) => r.id).join()}`
-        if (song !== lastTrackShowId) {
-            furthest = -1
-            lastTrackShowId = song
+        if (song !== lastTrack.song) {
+            const isSame = showId === lastTrack.showId && layout === lastTrack.layout
+            furthest = isSame ? carryMark(lastTrack.refs, refList, furthest) : -1
         }
+        if (refList.length) lastTrack = { song, showId, layout, refs: refList }
 
         const groupId = idx !== null && idx !== undefined && refList[idx] ? getGroupParentId(refList[idx]) : null
         if (!groupId) return furthest

@@ -1512,6 +1512,8 @@
         "link_to_slide": "Link to slide"
     },
     "stage": {
+        "copy_lyrics": "Copy lyrics",
+        "copy_lyrics_prompt": "Copy lyrics + prompt",
         "stage_layout": "Stage layout",
         "current_slide_text": "Current slide text",
         "current_slide": "Current slide",
