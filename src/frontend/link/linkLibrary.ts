@@ -7,6 +7,7 @@ import { checkName, formatToFileName } from "../components/helpers/show"
 import { saveTextCache, setShow } from "../components/helpers/setShow"
 import { requestMain, sendMain } from "../IPC/main"
 import { activeProject, activeShow, categories, deletedShows, folders, notFound, outputs, projects, saved, shows, showsCache, special, templates } from "../stores"
+import { prepareShowMedia, queueMediaCopy } from "./linkMedia"
 import { type Deleted, isSafeId, isSameSong, planItems, planShows, projectToString, type Stamps, stripLocal } from "./linkMerge"
 import { newToast } from "../utils/common"
 import { translateText } from "../utils/language"
@@ -232,6 +233,7 @@ export async function receiveShows(entries: SongEntry[], keepOld = false, quiet 
     const valid = (Array.isArray(entries) ? entries : []).filter((a) => isSafeId(a?.id) && a.show && typeof a.show === "object" && a.show.slides && a.show.layouts)
     const sendBack: string[] = []
     const files: LinkShowFile[] = []
+    const missingFiles: { [id: string]: string[] } = {}
 
     for (const entry of valid) {
         const { id, show } = entry
@@ -252,6 +254,9 @@ export async function receiveShows(entries: SongEntry[], keepOld = false, quiet 
         // songs only point to these, so missing ones are added but existing ones are never changed
         addMissing(categories, entry.category)
         addMissing(templates, entry.template)
+
+        // imported presentations point at pictures in a folder of the other computer
+        missingFiles[id] = (await prepareShowMedia(show)).missing
 
         const previousName = get(shows)[id]?.name
         files.push({ id, show, ...(previousName && previousName !== show.name ? { previousName } : {}) })
@@ -281,6 +286,7 @@ export async function receiveShows(entries: SongEntry[], keepOld = false, quiet 
         notFound.update((a) => ({ ...a, show: a.show.filter((id) => !trimmed[id]) }))
         updateDeleted("shows", [], Object.keys(trimmed))
         saved.set(false)
+        received.forEach(({ id }) => queueMediaCopy(missingFiles[id] || [], id))
     }
 
     if (sendBack.length) send?.("PUT_SHOWS", { shows: await readShows(sendBack) })

@@ -1374,6 +1374,8 @@
         "not_following_short": "not following",
         "lost": "Lost the link to $1. The screens stay as they are.",
         "sync_failed": "Could not sync with the other computer, trying again",
+        "files_received": "Received $1 picture(s) of $2 from $3",
+        "files_failed": "Could not copy the pictures of $1 from $2: they are tried again when you open it",
         "song_missing": "The song on the other computer is not found here",
         "clock": "The clocks on the two computers are different. Turn on automatic date and time on both, so the newest change is always used.",
         "news": "Changes",

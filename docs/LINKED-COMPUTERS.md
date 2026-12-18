@@ -68,7 +68,7 @@ Under Settings > Connection > Numpad, **This numpad controls** sets what the key
 
 | Shared both ways | Not shared |
 | --- | --- |
-| Songs: new, imported, edited, renamed, deleted | Videos, images and audio files |
+| Songs: new, imported, edited, renamed, deleted | Other videos, images and audio files |
 | Projects and project folders | Outputs, styles, stage layouts, settings |
 | The live stanza, and singer requests | Backgrounds, overlays, timers |
 
@@ -77,6 +77,10 @@ Under Settings > Connection > Numpad, **This numpad controls** sets what the key
 - Nobody has to send or tell anything: changes are sent at once, everything is compared again every 30 seconds, and what was changed while one computer was off is synced when it connects.
 - A message shows when a song is added on the other computer. **Changes**, under the link bar, lists what was added, changed or removed, and when.
 - Replaced and deleted songs are moved to **Replaced songs** in the FreeShow data folder.
+
+### Pictures of presentations
+
+The pictures and embedded fonts of presentations imported from PowerPoint or PDF are copied from the other computer when this one does not have them: when the computers connect, when a presentation is shared, and when it is opened or shown. Keep both computers open for a moment after importing. A file over 70 MB is not copied. If something could not be copied, a message names the presentation, and it is tried again the next time you open it.
 
 ## During the service
 

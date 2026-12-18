@@ -18,6 +18,7 @@ import { newToast, waitUntilValueIsDefined } from "../utils/common"
 import { translateText } from "../utils/language"
 import { getStanzaId, getStanzaInfos } from "../../common/stanza"
 import { getSongRefs } from "../components/stage/stanzaRefs"
+import { checkShowMedia, setMediaSource } from "./linkMedia"
 import { compareLibraries, libraryRequests, listenForChanges, receiveShows, startSendingChanges, stopSendingChanges } from "./linkLibrary"
 import { getSlideKey, isNewerLive, isSafeId } from "./linkMerge"
 import { applyStageLayouts, getStageLayoutPayload, type StageLayoutPayload } from "./linkStageSync"
@@ -282,6 +283,7 @@ let sharing = false
 function closeSession(isHost: boolean) {
     session++
     isReady = false
+    setMediaSource(null)
     stopSendingChanges(isHost)
     linkProgress.set(null)
     linkLive.set(null)
@@ -384,6 +386,7 @@ function restart() {
 
 function ready(share: boolean) {
     isReady = true
+    setMediaSource(request)
     sharing = share
     if (share) startSendingChanges((type, data) => send(type, data), getLinkSettings().role === "host")
 }
@@ -412,6 +415,7 @@ function rejectRequests() {
 
 // created when used, as these modules import each other
 const getReceivers = (): { [type: string]: (data: any) => any } => ({
+    GET_FILES: (data) => requestMain(Main.LINK_READ_MEDIA, { names: Array.isArray(data?.names) ? data.names : [] }, undefined, 60000),
     ...libraryRequests,
     BACKUP: () => requestMain(Main.LINK_BACKUP, undefined, undefined, 110000),
     // the client has compared everything
@@ -453,7 +457,7 @@ export function receiveLinkMessage(message: LinkMessage) {
     }
 
     // only reads, and both computers could be waiting for a song from each other
-    if (message.type === "GET_SHOWS") handle()
+    if (message.type === "GET_SHOWS" || message.type === "GET_FILES") handle()
     else queue = queue.then(handle)
 }
 
@@ -567,6 +571,7 @@ async function showLinkedSlideNow() {
         await receiveShows(result?.shows || [], isOld, !sharing, !sharing)
     }
     await loadShows([slide.id])
+    await checkShowMedia(slide.id)
     // another slide could have been shown while loading
     if (get(linkLive) !== live) return
 

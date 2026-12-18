@@ -29,6 +29,7 @@ import { _store, appDataPath, config, createStores, getStore, getStoreValue, set
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
 import { saveLinkSettings, sendLink, startLink, stopLink } from "../link/link"
 import { readLinkShows, removeLinkShows, writeLinkShows } from "../link/linkFiles"
+import { checkLinkMedia, readLinkMedia, writeLinkMedia } from "../link/linkMedia"
 import { probeComputers } from "../link/linkProbe"
 import { OutputHelper } from "../output/OutputHelper"
 import { pptToPdf } from "../output/ppt/pptToPdf"
@@ -210,6 +211,9 @@ export const mainResponses: MainResponses = {
     [Main.LINK_WRITE_SHOWS]: (data) => writeLinkShows(data),
     [Main.LINK_REMOVE_SHOWS]: (data) => void removeLinkShows(data),
     [Main.LINK_PROBE]: (data) => probeComputers(data),
+    [Main.LINK_CHECK_MEDIA]: (data) => checkLinkMedia(data),
+    [Main.LINK_READ_MEDIA]: (data) => readLinkMedia(data),
+    [Main.LINK_WRITE_MEDIA]: (data) => writeLinkMedia(data),
     [Main.LINK_BACKUP]: async () => {
         await startBackup({ customTriggers: { backup: true, isAutoBackup: true } })
         return true
