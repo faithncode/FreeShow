@@ -1,3 +1,4 @@
+import { describeScreen } from "../../../common/screens"
 import { screen, type BrowserWindow, type Rectangle } from "electron"
 import { toApp } from "../.."
 import { OUTPUT } from "../../../types/Channels"
@@ -94,11 +95,12 @@ export class OutputBounds {
             const point = { x: centerLeft, y: centerTop }
             const targetDisplay = screen.getDisplayNearestPoint(point)
             output.screen = targetDisplay.id.toString()
+            output.screenInfo = describeScreen(targetDisplay)
 
             if (JSON.stringify(wBounds) !== JSON.stringify(targetDisplay.bounds)) {
                 output.window.setBounds(targetDisplay.bounds)
             }
-            toApp(OUTPUT, { channel: "MOVE", data: { id: outputId, bounds: targetDisplay.bounds, screen: targetDisplay.id.toString() } })
+            toApp(OUTPUT, { channel: "MOVE", data: { id: outputId, bounds: targetDisplay.bounds, screen: output.screen, screenInfo: output.screenInfo } })
         })
     }
 }

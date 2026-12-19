@@ -38,6 +38,7 @@
         "help": "Help"
     },
     "screen": {
+        "disconnected": "Disconnected",
         "width": "Width",
         "height": "Height",
         "pixels": "pixels",

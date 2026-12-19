@@ -1,4 +1,5 @@
 import type { BrowserWindow, Rectangle } from "electron"
+import type { ScreenInfo } from "../../common/screens"
 import type { RtmpData } from "../../types/Output"
 import type { CaptureOptions } from "../capture/CaptureOptions"
 
@@ -10,6 +11,10 @@ export class Output {
     invisible?: boolean
     boundsLocked?: boolean
     screen?: string | null
+    screenInfo?: ScreenInfo
+    alwaysOnTop?: boolean
+    // turned on, but its screen is not connected
+    missingScreen?: boolean
     intendedBounds?: Rectangle
     // configured send size; a shared render runs at its class's largest size and downscales to this
     sendSize?: { width: number; height: number }

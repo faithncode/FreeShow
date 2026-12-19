@@ -137,6 +137,13 @@ const receiveOUTPUTasMAIN: any = {
 
             a[data.id].bounds = data.bounds
             if (data.screen) a[data.id].screen = data.screen
+            if (data.screenInfo) a[data.id].screenInfo = data.screenInfo
+            return a
+        })
+    },
+    SCREEN_FOUND: ({ id, screen, screenInfo }) => {
+        outputs.update((a) => {
+            if (a[id]) Object.assign(a[id], { screen, screenInfo })
             return a
         })
     },

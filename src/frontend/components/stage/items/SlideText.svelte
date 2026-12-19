@@ -32,7 +32,8 @@
         id: string
     }
 
-    $: showRef = ctxSlide?.id ? getSongRefs(ctxSlide.id, ctxSlide.layout) : []
+    // the song can arrive on a screen after it was told which song is open, so this follows the songs too
+    $: showRef = ctxSlide?.id && $showsCache ? getSongRefs(ctxSlide.id, ctxSlide.layout) : []
 
     $: slideIndex = ctxSlide && ctxSlide.index !== undefined && ctxSlide.id !== "temp" ? ctxSlide.index : null
     $: customOffset = getStageTextLayoutOffset(showRef, slideOffset, slideIndex)

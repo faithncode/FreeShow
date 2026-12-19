@@ -82,6 +82,20 @@ export class OutputLifecycle {
             }
 
             const targetBounds = OutputVisibility.resolveOutputBounds({ ...output, bounds: output.intendedBounds, id })
+            if (!targetBounds) {
+                // its screen was unplugged: off until it is back
+                if (!output.window.isVisible()) return
+                output.missingScreen = true
+                OutputVisibility.hideWindow(output.window)
+                toApp(OUTPUT, { channel: "OUTPUT_STATE", data: [{ id, active: false }] })
+                return
+            }
+            if (output.missingScreen) {
+                output.missingScreen = false
+                OutputVisibility.showWindow(output.window, output.alwaysOnTop !== false)
+                toApp(OUTPUT, { channel: "OUTPUT_STATE", data: [{ id, active: true }] })
+            }
+            OutputVisibility.rememberScreen({ ...output, id }, targetBounds)
             const currentBounds = output.window.getBounds()
             if (JSON.stringify(currentBounds) !== JSON.stringify(targetBounds)) {
                 OutputHelper.Bounds.updateBounds({ id, bounds: targetBounds })
@@ -110,7 +124,7 @@ export class OutputLifecycle {
         OutputHelper.Bounds.disableWindowMoveListener()
 
         // invisible/capture outputs render DPI-corrected so capturePage() matches the configured resolution
-        let resolvedBounds = output.invisible ? output.bounds : OutputVisibility.resolveOutputBounds(output)
+        let resolvedBounds = output.invisible ? output.bounds : OutputVisibility.resolveOutputBounds(output) || output.bounds
         // shareable pages render at the class's largest size; sendSize stays this output's own
         const sendSize = { width: output.bounds.width, height: output.bounds.height }
         const groupSize = shareable && this.isOsrOutput(output) ? RenderGroups.renderSize(id) : null
@@ -119,7 +133,7 @@ export class OutputLifecycle {
         const outputWindow = this.createOutputWindow({ ...renderBounds, alwaysOnTop: output.alwaysOnTop !== false, backgroundColor: output.transparent ? "#00000000" : "#000000" }, id, output.name, output)
         // const previewWindow = this.createPreviewWindow({ ...output.bounds, backgroundColor: "#000000" })
 
-        OutputHelper.setOutput(id, { window: outputWindow, osr: this.isOsrOutput(output), invisible: output.invisible, boundsLocked: output.boundsLocked, screen: output.screen, intendedBounds: resolvedBounds, sendSize, transparent: output.transparent, webrtcData: output.webrtcData, rtmpData: output.rtmpData })
+        OutputHelper.setOutput(id, { window: outputWindow, osr: this.isOsrOutput(output), invisible: output.invisible, boundsLocked: output.boundsLocked, screen: output.screen, screenInfo: output.screenInfo, alwaysOnTop: output.alwaysOnTop, intendedBounds: resolvedBounds, sendSize, transparent: output.transparent, webrtcData: output.webrtcData, rtmpData: output.rtmpData })
         // OutputHelper.setOutput(id, { window: outputWindow, previewWindow: previewWindow })
         OutputHelper.Bounds.updateBounds({ id: output.id!, bounds: resolvedBounds })
         this.updateWindowConstraints(id)

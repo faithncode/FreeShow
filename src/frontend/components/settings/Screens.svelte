@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { describeScreen, findScreen, type ScreenInfo } from "../../../common/screens"
     import { onMount } from "svelte"
     import { OUTPUT } from "../../../types/Channels"
     import { Main } from "../../../types/IPC/Main"
@@ -100,6 +101,11 @@
     //     internal: false,
     // }
 
+    // the screen this output belongs on, remembered when it is away
+    let savedScreen: ScreenInfo | undefined
+    $: savedScreen = currentScreen.screenInfo
+    $: isConnected = !!findScreen(currentScreen, screens)
+
     function internalFirst(a, b) {
         return b.internal - a.internal
     }
@@ -121,6 +127,7 @@
 
             a[screenId].bounds = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
             a[screenId].screen = e.detail.id.toString()
+            a[screenId!].screenInfo = describeScreen(e.detail)
             // a[screenId].kiosk = true
 
             return a
@@ -257,6 +264,13 @@
         <Tip value="settings.{currentScreen.boundsLocked ? 'output_locked' : 'select_display'}" bottom={20} />
     {/key}
 
+    {#if savedScreen && screens.length}
+        <p class="saved" class:missing={!isConnected}>
+            {#if !isConnected}<T id="screen.disconnected" />:{/if}
+            {savedScreen.label || ""} {savedScreen.width}x{savedScreen.height}
+        </p>
+    {/if}
+
     <MaterialButton variant="outlined" style="width: 100%;" icon="edit" disabled={currentScreen.boundsLocked} on:click={() => activePopup.set("change_output_values")} title={activateOutput ? "popup.change_output_values" : "settings.manual_input_hint"}>
         <p><T id={activateOutput ? "settings.manual_input_hint" : "popup.change_output_values"} /></p>
     </MaterialButton>
@@ -305,11 +319,12 @@
                             if (currentScreen?.forcedResolution || currentScreen.boundsLocked) return
 
                             // WIP this will not always change correct output if multiple & "activateOutput"
-                            changeOutputScreen({ detail: { id: screen.id, bounds: screen.bounds } })
+                            changeOutputScreen({ detail: screen })
                         }}
                         on:keydown={triggerClickOnEnterSpace}
                     >
                         {i + 1}
+                        <span class="screenName">{screen.label || ""}</span>
                     </div>
                 {/each}
             </div>
@@ -328,6 +343,21 @@
 {/if}
 
 <style>
+    .saved {
+        text-align: center;
+        font-size: 0.8em;
+        opacity: 0.7;
+        padding-bottom: 8px;
+    }
+    .saved.missing {
+        color: #ff6b6b;
+        opacity: 1;
+    }
+    .screenName {
+        position: absolute;
+        bottom: 10px;
+        font-size: 0.3em;
+    }
     .content {
         width: 100%;
         display: flex;

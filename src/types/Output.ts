@@ -1,3 +1,4 @@
+import type { ScreenInfo } from "../common/screens"
 import type { Cropping, Resolution } from "./Settings"
 import type { OutBackground, OutScene, OutSlide, OutTransition } from "./Show"
 
@@ -18,6 +19,8 @@ export interface Output {
     cropping?: Cropping
     blending?: { left: number; right: number; rotate: number; opacity: number; centered: boolean; offset: number }
     screen: string | null
+    // the name and size of that screen, so it is found again
+    screenInfo?: ScreenInfo
     alwaysOnTop?: boolean
     transparent?: boolean
     ndi?: boolean

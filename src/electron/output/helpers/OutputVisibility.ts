@@ -1,5 +1,5 @@
 import type { BrowserWindow, Rectangle } from "electron"
-import { pickSavedDisplayBounds } from "./displayBounds"
+import { describeScreen, findScreen, placeOnScreen } from "../../../common/screens"
 import { screen } from "electron"
 import { isMac, mainWindow, toApp } from "../.."
 import { MAIN, OUTPUT } from "../../../types/Channels"
@@ -52,9 +52,26 @@ export class OutputVisibility {
 
         const displays = screen.getAllDisplays()
         const isSingleScreenAutoStartup = autoStartup && displays.length <= 1
-        if (isSingleScreenAutoStartup) return false
+        // kept so the output can follow its screen when screens are plugged in or out
+        const remembered = { screen: output.screen, screenInfo: output.screenInfo, alwaysOnTop: output.alwaysOnTop, boundsLocked: output.boundsLocked }
+        OutputHelper.setOutput(output.id, { ...OutputHelper.getOutput(output.id), ...remembered, missingScreen: false })
+        if (isSingleScreenAutoStartup) {
+            // it comes on when its screen is plugged in
+            if (state && output.screen) OutputHelper.getOutput(output.id).missingScreen = true
+            return false
+        }
 
-        const bounds: Rectangle = this.resolveOutputBounds(output, autoPosition)
+        const bounds = this.resolveOutputBounds(output, autoPosition)
+        if (!bounds) {
+            // its screen is not connected, it is not moved to another one
+            this.hideWindow(window, output)
+            if (state) {
+                OutputHelper.getOutput(output.id).missingScreen = true
+                if (!autoStartup) toApp(MAIN, { channel: "ALERT", data: "error.display" })
+            }
+            return false
+        }
+        this.rememberScreen(output, bounds)
 
         const checkIfCovering = !force && !output.boundsLocked
         const windowCoveringMain = checkIfCovering ? this.amountCovered(bounds, this.getMainWindowBounds()) > 0.5 : false
@@ -75,7 +92,8 @@ export class OutputVisibility {
         }
     }
 
-    static resolveOutputBounds(output: Partial<Output> & { bounds: Rectangle; boundsLocked?: boolean; screen?: string | null }, autoPosition = false): Rectangle {
+    // null: the screen this output belongs on is not connected
+    static resolveOutputBounds(output: Partial<Output> & { bounds: Rectangle }, autoPosition = false): Rectangle | null {
         const displays = screen.getAllDisplays()
         const primaryBounds = displays.length ? displays[0].bounds : { x: 0, y: 0, width: 1920, height: 1080 }
         const hasValidBounds = !!(output.bounds?.width && output.bounds?.height)
@@ -84,28 +102,17 @@ export class OutputVisibility {
         // never auto position locked bounds
         if (output.boundsLocked) return outputBounds
 
-        // 0. The display it was saved on is connected, but its old coordinates are now on another display
-        if (hasValidBounds && output.screen) {
-            const saved = pickSavedDisplayBounds(displays, output.screen, output.bounds, (bounds) => this.amountCovered(bounds, this.getMainWindowBounds()) > 0.5)
-            if (saved) return saved
+        // a screen was chosen: only that one
+        if (hasValidBounds && (output.screen || output.screenInfo)) {
+            const found = findScreen(output, displays, this.screensOfOthers(output.id))
+            return found ? placeOnScreen(output, found) : null
         }
 
-        // 1. Primary: Preserve valid coordinates if already within an active physical display
-        if (displays.length > 0 && hasValidBounds && output.bounds) {
-            const isCenterOnDisplay = displays.some((d) => {
-                const centerX = output.bounds.x + output.bounds.width / 2
-                const centerY = output.bounds.y + output.bounds.height / 2
-                return centerX >= d.bounds.x && centerX < d.bounds.x + d.bounds.width && centerY >= d.bounds.y && centerY < d.bounds.y + d.bounds.height
-            })
-
-            if (isCenterOnDisplay) return output.bounds
-        }
-
-        // 2. Secondary fallback: Look up by target display ID if coordinates are off-screen (e.g. topology changed)
-        if (displays.length > 0 && output.screen) {
-            const isCoveringMain = this.amountCovered(outputBounds, this.getMainWindowBounds()) > 0.5
-            const targetDisplay = isCoveringMain ? null : displays.find((d) => d.id.toString() === output.screen)
-            if (targetDisplay) return { ...targetDisplay.bounds }
+        // no screen was chosen yet
+        if (displays.length > 0 && hasValidBounds) {
+            const centerX = output.bounds.x + output.bounds.width / 2
+            const centerY = output.bounds.y + output.bounds.height / 2
+            if (displays.some((d) => centerX >= d.bounds.x && centerX < d.bounds.x + d.bounds.width && centerY >= d.bounds.y && centerY < d.bounds.y + d.bounds.height)) return output.bounds
         }
 
         // fallback to second display auto positioning if not locked and autoPosition requested or bounds are undefined
@@ -115,6 +122,26 @@ export class OutputVisibility {
         }
 
         return outputBounds
+    }
+
+    private static screensOfOthers(id?: string): string[] {
+        return OutputHelper.getKeys()
+            .filter((a) => a !== id)
+            .map((a) => OutputHelper.getOutput(a))
+            .filter((a) => a && !a.invisible && a.screen)
+            .map((a) => a.screen!)
+    }
+
+    // saved with the output, also when the screen got a new id
+    static rememberScreen(output: Partial<Output> & { id?: string }, bounds: Rectangle) {
+        if (!output.id || output.boundsLocked) return
+        const display = screen.getDisplayMatching(bounds)
+        const found = { screen: display.id.toString(), screenInfo: describeScreen(display) }
+        if (!output.screen && !output.screenInfo) return
+        if (found.screen === output.screen && JSON.stringify(found.screenInfo) === JSON.stringify(output.screenInfo)) return
+
+        OutputHelper.setOutput(output.id, { ...OutputHelper.getOutput(output.id), ...found })
+        toApp(OUTPUT, { channel: "SCREEN_FOUND", data: { id: output.id, ...found } })
     }
 
     static getSecondDisplay(bounds: Rectangle) {

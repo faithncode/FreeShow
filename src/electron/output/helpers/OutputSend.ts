@@ -1,3 +1,4 @@
+import { isForOtherOutput } from "../../../common/outputMessage"
 import type { ValidChannels } from "../../../types/Channels"
 import { OUTPUT } from "../../../types/Channels"
 import type { Message } from "../../../types/Socket"
@@ -13,7 +14,7 @@ export class OutputSend {
         MediaLayers.broadcast(msg)
 
         function sendToWindow(output: Output & { id: string }) {
-            if ((msg.data?.id && msg.data.id !== output.id) || !output?.window || output.window.isDestroyed()) return
+            if (isForOtherOutput(msg, output.id) || !output?.window || output.window.isDestroyed()) return
 
             let tempMsg: Message = clone(msg)
             if (msg.channel === "OUTPUTS") tempMsg = onlySendToMatchingId(tempMsg, output.id)
