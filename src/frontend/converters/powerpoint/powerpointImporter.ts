@@ -7,6 +7,7 @@ import { activePopup, alertMessage, drawerTabsData, special } from "../../stores
 import { translateText } from "../../utils/language"
 import { createCategory, setTempShows } from "../importHelpers"
 import { PowerPointPackage } from "./PowerPointHelper"
+import { getBackgroundKey, pickBackgroundSources } from "./layoutBackgrounds"
 import { compositeBackgroundOnly, compositeSlideImage } from "./powerpointCompositor"
 
 // missing charts/SmartArt
@@ -22,7 +23,7 @@ export function convertPowerpoint(files: any[]) {
     if (categoryId === "all" || categoryId === "unlabeled") categoryId = createCategory("presentation", "presentation", { isDefault: true })
 
     const tempShows: any[] = []
-    // When ON: pin the master template background to every slide so it persists
+    // When ON: pin the layout background to every text slide so it persists
     // across transitions (no flash), then composite image/title slides as a
     // full-screen JPEG overlay item on top of that persistent background.
     const shouldMergeNoTextSlides = get(special).pptMergeNoTextSlides ?? false
@@ -53,42 +54,32 @@ export function convertPowerpoint(files: any[]) {
             let firstSlideId = ""
             const showMedia: Show["media"] = {}
 
-            // ── Phase 1: extract master background once per presentation ────────────
+            // ── Phase 1: draw the background of each layout once ────────────────────
             // Render ONLY the background/decoration layers (bgImage + decoration shapes,
-            // no text or slide-specific images) from a verse/text slide and save it as
-            // a shared PNG that all slides reference via layoutData.background.
+            // no text or slide-specific images) of one slide per layout and save each as
+            // a shared PNG that the text slides of that layout reference via layoutData.background.
+            // Decks can have several layouts with different backgrounds.
             //
-            // WHY text slide as source:
-            //   • Text slides have the master bgImage and decoration shapes but no
+            // WHY a text slide is the source (see pickBackgroundSources):
+            //   • Text slides have the layout bgImage and decoration shapes but no
             //     slide-specific full-canvas images that would contaminate the result.
             //   • Image/title slides may have their own full-canvas picture shapes which
             //     compositeBackgroundOnly would incorrectly include (isBgMedia = true).
             //
-            // The saved PNG goes into show.media so FreeShow can manage it like any
-            // other media asset — it "flows from the media", never from slide items.
-            let masterBgMediaId: string | null = null
+            // The saved PNGs go into show.media so FreeShow can manage them like any
+            // other media asset — they "flow from the media", never from slide items.
+            const bgMediaIds = new Map<string, string>()
             if (shouldMergeNoTextSlides) {
-                // Prefer a text/verse slide — it has master bg layers only (no slide images)
-                const bgSourceSlide =
-                    convertedSlides.find(
-                        (s) => s && s.items.some((i: any) => i.type === "text") &&
-                               (!!s.bgImage || s.items.some((i: any) => i.decoration))
-                    ) ||
-                    // Fallback: any slide that has a bgImage or decoration shapes
-                    convertedSlides.find(
-                        (s) => s && (!!s.bgImage || s.items.some((i: any) => i.decoration))
-                    )
-
-                if (bgSourceSlide) {
+                for (const [key, source] of pickBackgroundSources(convertedSlides)) {
                     try {
-                        const bgPath = await compositeBackgroundOnly(bgSourceSlide, contentFolder, "master")
+                        const bgPath = await compositeBackgroundOnly(source, contentFolder, key)
                         if (bgPath) {
                             const mediaId = uid()
-                            showMedia[mediaId] = { name: "Master background", path: bgPath, type: "image" }
-                            masterBgMediaId = mediaId
+                            showMedia[mediaId] = { name: `Background (${(source as any).layoutName || key})`, path: bgPath, type: "image" }
+                            bgMediaIds.set(key, mediaId)
                         }
                     } catch (err) {
-                        console.error("Failed to extract master background:", err)
+                        console.error("Failed to extract layout background:", key, err)
                     }
                 }
             }
@@ -177,15 +168,19 @@ export function convertPowerpoint(files: any[]) {
                             }
                         }
                     }
-                } else if (masterBgMediaId) {
+                } else if (bgMediaIds.size) {
                     // ── Text / verse / point slide ─────────────────────────────────────
-                    // Pin the master background (forest + watermark composited) so it
-                    // persists across transitions. Strip decoration and bgImage items since
-                    // they are already baked into the master bg PNG — keeping them as live
+                    // Pin the background of the slide's layout so it persists across
+                    // transitions. Strip decoration and bgImage items since they are
+                    // already baked into that background PNG — keeping them as live
                     // items causes redundant loads and latency on every slide render.
-                    layoutData.background = masterBgMediaId
-                    slideData.settings = { ...slideData.settings, color: "" }
-                    slideData.items = slideData.items.filter((i: any) => !isBgLayerItem(i))
+                    const bgKey = getBackgroundKey(bgMediaIds, slide)
+                    const bgMediaId = bgKey ? bgMediaIds.get(bgKey) : undefined
+                    if (bgMediaId) {
+                        layoutData.background = bgMediaId
+                        slideData.settings = { ...slideData.settings, color: "" }
+                        slideData.items = slideData.items.filter((i: any) => !isBgLayerItem(i))
+                    }
                 }
                 // ───────────────────────────────────────────────────────────────────────
 
