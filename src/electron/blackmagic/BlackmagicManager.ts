@@ -1,6 +1,7 @@
 // set by main, so this module (also loaded in the capture worker) does not import main-process code
 export type BlackmagicSenderControl = { isDeviceStable(outputId: string): boolean; resetProblematicDevice(outputId: string): boolean }
 import { getBmdDisplayModes, getBmdPixelFormats } from "./bmdFormats"
+import { withDeviceHandles } from "./deviceHandles"
 import { getMacadam } from "./macadamLoader"
 import type { DeviceConfig, DeviceData } from "./TypeData"
 
@@ -30,7 +31,7 @@ export class BlackmagicManager {
         return safeMacadamCall([], (m) => {
             let deviceInfo: any = m.getDeviceInfo()
             if (typeof deviceInfo === "object") deviceInfo = Object.values(deviceInfo)
-            return deviceInfo
+            return withDeviceHandles(deviceInfo)
         })
     }
 
