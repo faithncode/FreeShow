@@ -29,6 +29,28 @@ describe("keepChoices", () => {
         expect(after[2].animation).toBeUndefined()
     })
 
+    it("always takes title pictures from the new presentation, and marks them", () => {
+        const title = (file: string) => source([], { art: [{ file, x: 0, y: 0, w: 9 }], scene: "s.jpg" })
+        const old = suggestSlides([title("a.png"), source(["one", "1"]), title("b.png")])
+        const files = (slides: DraftSlide[]) => slides.map((a) => (a.animation?.type === "art" ? a.animation.art[0].file : ""))
+        // removed, added and corrected
+        expect(files(keepChoices(old, suggestSlides([source(["one", "1"]), title("b.png")])))).toEqual(["", "b.png"])
+        expect(files(keepChoices(old, suggestSlides([title("new.png"), title("a.png"), source(["one", "1"]), title("b.png")])))).toEqual(["new.png", "a.png", "", "b.png"])
+        const corrected = keepChoices(old, suggestSlides([title("a2.png"), source(["one", "1"]), title("b.png")]))
+        expect(files(corrected)).toEqual(["a2.png", "", "b.png"])
+        expect(corrected[0].check).toBe(true)
+    })
+
+    it("does not keep a list from before when one of its slides is changed", () => {
+        const items: SermonTexts[] = [
+            ["a", "1"],
+            ["b", "2"]
+        ]
+        const list = items.map((text, at): DraftSlide => ({ text, check: false, animation: { type: "list", id: "l", items, at } }))
+        expect(keepChoices(list, suggestSlides(items.map((a) => source(a)))).every((a) => a.animation)).toBe(true)
+        expect(keepChoices(list, suggestSlides([source(["a", "1"]), source(["c", "2"])])).some((a) => a.animation)).toBe(false)
+    })
+
     it("knows a correction from another sermon", () => {
         expect(getSameShare(before, suggestSlides([source(["one", "1"]), source(["two", "2"]), source(["other", "3"])]))).toBeCloseTo(2 / 3)
         expect(getSameShare(before, suggestSlides([source(["x", "1"])]))).toBe(0)

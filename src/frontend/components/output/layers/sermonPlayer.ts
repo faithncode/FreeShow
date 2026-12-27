@@ -7,14 +7,17 @@ const ANSWER_LIMIT = 2500
 const PING = 1000
 const MISSED_PINGS = 4
 const LEAVE_TIME = 420
+const MOVEMENT = 5000
 
 export type PlayRequest<Id extends string> = { page: string; text: SermonTexts; verse?: boolean; areas: { id: Id; area: FrameArea }[]; still?: boolean }
 
 export class SermonPlayer {
     private turn = 0
+    private preparing = 0
     private current: HTMLIFrameElement | null = null
     private lastRequest = ""
     private heartbeat: NodeJS.Timeout | null = null
+    private lastLook: NodeJS.Timeout | null = null
     private asked = 0
     private waiting = new Map<number, (data: any) => void>()
 
@@ -31,9 +34,19 @@ export class SermonPlayer {
         this.waiting.get(data.id)?.(data)
     }
 
-    // the first area with room, null: none is good, undefined: something else has been asked for in the meantime
-    async show<Id extends string>({ page, text, verse, areas, still }: PlayRequest<Id>): Promise<Id | null | undefined> {
+    // when slides change very fast, only the last one is made ready
+    async show<Id extends string>(request: PlayRequest<Id>): Promise<Id | null | undefined> {
         const turn = ++this.turn
+        if (this.preparing) {
+            await new Promise((resolve) => setTimeout(resolve, 80))
+            if (turn !== this.turn) return undefined
+        }
+        this.preparing++
+        return this.prepare(request, turn).finally(() => this.preparing--)
+    }
+
+    // the first area with room, null: none is good, undefined: something else has been asked for in the meantime
+    private async prepare<Id extends string>({ page, text, verse, areas, still }: PlayRequest<Id>, turn: number): Promise<Id | null | undefined> {
         // the same slide with another shot is not played again
         const request = JSON.stringify([page.length, page.slice(-2000), text])
         const again = !!this.current && request === this.lastRequest
@@ -44,11 +57,18 @@ export class SermonPlayer {
         frame.title = "Slide"
         frame.style.cssText = "position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;background:none;opacity:0;pointer-events:none;"
         const loaded = new Promise<boolean>((resolve) => {
-            frame.onload = () => resolve(true)
+            let loads = 0
+            frame.onload = () => {
+                // a page that went to another page
+                if (++loads > 1) this.lose(frame, "the animation opened another page")
+                resolve(true)
+            }
             setTimeout(() => resolve(false), ANSWER_LIMIT)
         })
         frame.srcdoc = page
         this.host.append(frame)
+        // laid out now, so it is not measured before it has a size
+        frame.getBoundingClientRect()
 
         let problems: string[] = ["the page did not load"]
         if (await loaded) {
@@ -59,13 +79,19 @@ export class SermonPlayer {
                     problems = ["the page does not answer"]
                     break
                 }
-                problems = checkFrameReport(answer.report, text, area, verse)
+                let report = answer.report
+                // not laid out yet
+                if (report?.texts?.length && report.texts.every((a: any) => a.right === a.left)) {
+                    await new Promise((resolve) => setTimeout(resolve, 60))
+                    report = (await this.ask(frame, { type: "measure" }))?.report
+                }
+                problems = checkFrameReport(report, text, area, verse)
                 if (problems.length || turn !== this.turn) continue
 
                 this.replace(frame)
                 this.lastRequest = request
                 if (!still && !again) this.send(frame, { type: "play" })
-                if (!still) this.watch(frame)
+                if (!still) this.watch(frame, text, area, verse)
                 return id
             }
         }
@@ -124,14 +150,20 @@ export class SermonPlayer {
     }
 
     // a page that hangs is taken away
-    private watch(frame: HTMLIFrameElement) {
+    private watch(frame: HTMLIFrameElement, text: SermonTexts, area: FrameArea, verse?: boolean) {
         this.stopWatching()
+        // the words have to be there when all movement has ended
+        this.lastLook = setTimeout(async () => {
+            const answer = await this.ask(frame, { type: "measure" })
+            if (frame !== this.current || !answer) return
+            const problems = checkFrameReport(answer.report, text, area, verse)
+            if (problems.length) this.lose(frame, problems.join(", "))
+        }, MOVEMENT)
         let missed = 0
         this.heartbeat = setInterval(() => {
             if (missed >= MISSED_PINGS) {
-                console.error("Live Sermon: the animation stopped answering, the normal slide is shown")
-                this.leave(true)
-                return this.onLost()
+                this.lose(frame, "the animation stopped answering")
+                return
             }
             missed++
             const id = ++this.asked
@@ -143,7 +175,16 @@ export class SermonPlayer {
         }, PING)
     }
 
+    private lose(frame: HTMLIFrameElement, why: string) {
+        if (frame !== this.current) return
+        console.error(`Live Sermon: the normal slide is shown, ${why}`)
+        this.leave(true)
+        this.onLost()
+    }
+
     private stopWatching() {
+        if (this.lastLook) clearTimeout(this.lastLook)
+        this.lastLook = null
         if (this.heartbeat) clearInterval(this.heartbeat)
         this.heartbeat = null
     }

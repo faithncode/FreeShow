@@ -38,10 +38,22 @@ export function getSameShare(before: DraftSlide[], after: DraftSlide[]): number 
 // a corrected presentation: slides with the same words keep everything, the others have to be looked at
 export function keepChoices(before: DraftSlide[], after: DraftSlide[]): DraftSlide[] {
     const left = [...before]
-    return after.map((slide) => {
+    const kept = after.map((slide) => {
+        // title slides have no words to compare, so the pictures always come from the new presentation
+        if (isTitle(slide)) return { ...slide, check: true }
         const index = left.findIndex((a) => getKey(a) === getKey(slide))
         if (index < 0) return { ...slide, check: true }
         return left.splice(index, 1)[0]
+    })
+
+    // files from before: a list shows the words of all its slides
+    return kept.map((slide) => {
+        const list = slide.animation
+        if (list?.type !== "list") return slide
+        const words = kept.filter((a) => a.animation?.type === "list" && a.animation.id === list.id).map((a) => a.text)
+        if (JSON.stringify(words) === JSON.stringify(list.items)) return slide
+        const { animation: _animation, ...rest } = slide
+        return { ...rest, check: true }
     })
 }
 

@@ -159,6 +159,12 @@ export async function startServers({ ports, max, disabled, data }: MainSendPaylo
 }
 
 export function updateServerData(data: { [key: string]: ServerData }) {
+    // everybody has to give a new password
+    if (servers.CONTROLLER?.data?.password !== data.controller?.password) {
+        controllersInside.forEach((socketId) => ioServers.CONTROLLER?.to(socketId).emit("CONTROLLER", { channel: "ACCESS", data: "again" }))
+        controllersInside.clear()
+    }
+
     const serverList = Object.keys(servers) as ServerName[]
     serverList.forEach((id: ServerName) => {
         servers[id]!.data = data[id.toLowerCase()] || {}

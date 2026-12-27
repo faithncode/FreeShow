@@ -49,7 +49,7 @@ The design skill makes an animation for each point from the finished PPT and the
 2. **Check**: play every slide, choose another camera shot, or turn an animation off. Enter means "this is right", the arrows move, Ctrl/Cmd+Z goes back. For another animation, ask the skill for that slide.
 3. **Save** puts `Title YYYY-MM-DD.sermon` next to the file, never over another one, and lists what will be a normal slide.
 
-Wording is changed in the PPT. Add the corrected PPT on the first step: slides with the same words keep their animation and shot, changed slides become normal slides and are marked.
+Wording is changed in the PPT. Add the corrected PPT on the first step: slides with the same words keep their animation and shot, changed slides become normal slides and are marked. Title pictures always come from the corrected PPT, and are marked as well. Undo in Check brings everything back.
 
 ## Fallback
 The slides come from the normal Sermon PPT import and stay editable. The animation is drawn over them, so the normal slide is always ready under it.
@@ -65,8 +65,9 @@ The slides come from the normal Sermon PPT import and stay editable. The animati
 | One slide of a list is edited | All slides of that list are shown as normal slides |
 | The text does not fit at full size | That slide is shown as the normal slide |
 | An animation is made wrong: small or missing words, words of its own, or it does not start | That slide is shown as the normal slide |
+| The words are gone when the movement has ended | The normal slide is shown after about 5 seconds |
 | An animation stops answering while it is shown | The normal slide is shown after about 5 seconds |
 | Something looks wrong during a service | Choose **Normal slides** |
 
 ## The file
-A zip with `sermon.json` and a flat `files` folder (`.pptx`, pictures, one font, and a `.html` page for each animated point). Every file is listed with its size and SHA-256. Pages run in a locked frame without network, files or access to FreeShow, and are measured before they are shown (`src/common/sermonFrame.ts`). That stops mistakes, not bad intent: only import files from your own team. Files of version 1, without pages, still work. See `src/common/sermonFile.ts`.
+A zip with `sermon.json` and a flat `files` folder (`.pptx`, pictures, one font, and a `.html` page for each animated point). Every file is listed with its size and SHA-256. Pages run in a locked frame without network, files or access to FreeShow, and are measured before they are shown (`src/common/sermonFrame.ts`). A page can not open another page. The check does not see colors that are hard to read or a block over the words, so a person looks at every slide first. All this stops mistakes, not bad intent: only import files from your own team. Files of version 1, without pages, still work. See `src/common/sermonFile.ts`.

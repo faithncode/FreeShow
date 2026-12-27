@@ -6,7 +6,7 @@ const area: FrameArea = [100, 100, 1000, 800]
 const text: SermonTexts = ["தேவன் காத்தார்.", "God kept him."]
 const box = (index: number, words: string, top: number, extra: Partial<FrameText> = {}): FrameText => ({ index, words, size: 64, visible: true, left: 100, right: 900, top, bottom: top + 80, ...extra })
 const good = [box(0, text[0], 100), box(1, text[1], 200)]
-const check = (texts: FrameText[], others: any[] = [], verse = false) => checkFrameReport({ texts, others }, text, area, verse)
+const check = (texts: FrameText[], others: any[] = [], verse = false) => checkFrameReport({ texts, others: others.map((a) => ({ left: 0, right: 0, top: 0, bottom: 0, ...a })) }, text, area, verse)
 
 describe("checkFrameReport", () => {
     it("accepts all words at full size, also in parts", () => {
@@ -35,6 +35,11 @@ describe("checkFrameReport", () => {
         expect(check(good, [{ text: "Hope", size: 90 }])[0]).toContain("Hope")
         expect(check(good, [{ text: "நன்றி", size: 90 }])).toHaveLength(1)
         expect(check(good, [{ text: "45", size: 20 }])).toHaveLength(1)
+    })
+
+    it("refuses a number over the words", () => {
+        expect(check(good, [{ text: "45", size: 200, left: 300, right: 600, top: 120, bottom: 300 }])).toEqual(["a number is over the text"])
+        expect(check(good, [{ text: "45", size: 200, left: 300, right: 600, top: 400, bottom: 600 }])).toEqual([])
     })
 
     it("refuses an answer that is not a report", () => {

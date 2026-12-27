@@ -21,6 +21,7 @@
     let step: "add" | "check" | "save" = $sermonDraft ? "check" : "add"
     let working = ""
     let error = ""
+    let note = ""
     let index = 0
     let onlyCheck = false
     let shots = false
@@ -48,6 +49,7 @@
 
     async function read(path: string) {
         error = ""
+        note = ""
         saved = ""
         working = "Reading the file"
         const answer = await new Promise<SermonSourceFile | null>((resolve) => requestMain(Main.OPEN_SERMON_SOURCE, { path }, (a) => resolve(a || null), LONG))
@@ -67,6 +69,7 @@
             const next = openDraft(opened, path)
             if (!next) return (error = "This file has no animations, so there is nothing to look at.")
             isNew = false
+            if (opened.warnings?.length) note = `Shown as normal slides: ${opened.warnings.join(" ")}`
             return start(next)
         }
 
@@ -80,7 +83,11 @@
         const corrected = correctDraft(draft, made)
         if (!corrected) return (error = "This looks like another sermon. Nothing was changed. Save this one and press Start over first.")
         if (isNew) source = opened
+        const lost = draft.slides.filter((a) => a.animation?.type === "html").length - corrected.slides.filter((a) => a.animation?.type === "html").length
+        const before = draft
         start(corrected)
+        history = [before]
+        note = `The corrected presentation is added.${lost > 0 ? ` ${lost === 1 ? "1 animation does" : `${lost} animations do`} not match any more.` : ""} Slides to look at are marked. Undo in Check brings back how it was.`
     }
 
     async function make(from: SermonSourceFile, plain: string, accent: string) {
@@ -119,9 +126,13 @@
         checkPlan(next)
     }
 
-    const changeAccent = (accent: string) => sermonDraft.update((a) => a && { ...a, accent, theme: { ...a.theme, colors: getSermonColors(a.ink, accent) } })
+    function changeAccent(accent: string) {
+        saved = ""
+        sermonDraft.update((a) => a && { ...a, accent, theme: { ...a.theme, colors: getSermonColors(a.ink, accent) } })
+    }
 
     function changeCamera(camera: number, path: string) {
+        saved = ""
         special.update((a) => ({ ...a, sermonCameras: { ...(a.sermonCameras || {}), [camera]: path } }))
         sermonDraft.update((a) => {
             if (!a) return a
@@ -180,9 +191,10 @@
 
     // CHECK
 
-    let history: DraftSlide[][] = []
+    // whole drafts, so a presentation that was added can be undone as well
+    let history: SermonDraft[] = []
     function change(changed: Partial<DraftSlide>) {
-        history = [...history.slice(-60), slides]
+        if (draft) history = [...history.slice(-60), draft]
         saved = ""
         sermonDraft.update((a) => a && { ...a, slides: a.slides.map((slide, i) => (i === index ? { ...slide, ...changed } : slide)) })
     }
@@ -191,7 +203,9 @@
         if (!before) return
         history = history
         saved = ""
-        sermonDraft.update((a) => a && { ...a, slides: before })
+        note = ""
+        index = Math.min(index, before.slides.length - 1)
+        sermonDraft.update((a) => a && { ...before, title: a.title, date: a.date })
     }
 
     const turnOff = () => change({ off: current.animation, animation: undefined })
@@ -275,6 +289,7 @@
         asking = false
         sermonDraft.set(null)
         sermon = designKey = source = null
+        note = ""
         error = ""
         saved = ""
         index = 0
@@ -302,6 +317,7 @@
     </header>
 
     {#if error}<p class="note error" role="alert">{error}</p>{/if}
+    {#if note}<p class="note">{note}</p>{/if}
     {#if working}<p class="note" role="status">{working}…</p>{/if}
 
     {#if step === "add"}

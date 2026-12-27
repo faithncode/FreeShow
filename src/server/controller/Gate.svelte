@@ -38,6 +38,15 @@
             return
         }
 
+        // the password can be the same as before
+        if (msg.data === "again") {
+            entered = false
+            const known = localStorage.getItem(KEY)
+            if (known) enter(known)
+            else asking = true
+            return
+        }
+
         entered = false
         asking = true
         message = msg.data === "wait" ? "Too many wrong tries. Wait half a minute." : password || localStorage.getItem(KEY) ? "Wrong password." : ""

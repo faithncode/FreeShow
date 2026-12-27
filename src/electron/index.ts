@@ -375,6 +375,11 @@ app.on("will-quit", () => {
 })
 
 app.on("web-contents-created", (_e, contents) => {
+    // the page of a Live Sermon slide stays where it is, so nothing from outside can come on the stream
+    contents.on("will-frame-navigate", (e) => {
+        if (!e.isMainFrame && e.frame?.url === "about:srcdoc" && !e.url.startsWith("about:srcdoc")) e.preventDefault()
+    })
+
     contents.on("will-attach-webview", (_event, webPreferences) => {
         // remove unused preload scripts
         delete webPreferences.preload

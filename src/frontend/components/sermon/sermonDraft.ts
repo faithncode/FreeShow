@@ -180,7 +180,7 @@ export async function makeDraft(source: SermonSourceFile, options: { plain: stri
     const accent = options.accent || (await findAccent([...new Set(titles)].slice(0, 6))) || "#b06a16"
     theme.colors = getSermonColors(ink, accent)
 
-    const folder = source.path.slice(0, Math.max(source.path.lastIndexOf("/"), source.path.lastIndexOf("\\")))
+    const folder = getFolder(source.path)
     return { title: source.name, date: nextSunday(), presentation: source.path, hash: source.hash || "", folder, plain: options.plain, ink, accent, message, theme, files, slides: suggestSlides(sources) }
 }
 
@@ -198,7 +198,7 @@ export function openDraft({ sermon, folder, path, hash }: SermonSourceFile, save
         date: sermon.date || nextSunday(),
         presentation: path,
         hash: hash || "",
-        folder: savedPath.slice(0, Math.max(savedPath.lastIndexOf("/"), savedPath.lastIndexOf("\\"))),
+        folder: getFolder(savedPath),
         plain: "",
         ink: sermon.theme.colors?.ink || "",
         accent: sermon.theme.colors?.accent || "",
@@ -209,13 +209,27 @@ export function openDraft({ sermon, folder, path, hash }: SermonSourceFile, save
     }
 }
 
+const getFolder = (path: string) => {
+    const folder = path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")))
+    // the root of a drive
+    return /^[a-z]:$/i.test(folder) ? `${folder}\\` : folder || "/"
+}
+
 // a corrected presentation keeps the design and all choices, null: this is another sermon
 export function correctDraft(before: SermonDraft, made: SermonDraft): SermonDraft | null {
     if (getSameShare(before.slides, made.slides) < 0.5) return null
-    // the title pictures come from the file that is open
-    const titles = before.slides.filter((a) => a.animation?.type === "art")
-    const slides = keepChoices(before.slides, made.slides).map((a) => (a.animation?.type === "art" && !before.files[a.animation.scene] ? { ...a, animation: titles[0]?.animation } : a))
-    return { ...before, presentation: made.presentation, hash: made.hash, folder: before.folder, slides }
+    // the title pictures of the new presentation, with names that are not used yet
+    const files = { ...before.files }
+    const start = `t${Date.now().toString(36)}_`
+    const rename = (name: string) => {
+        files[start + name] = made.files[name]
+        return start + name
+    }
+    const after = made.slides.map((slide): DraftSlide => {
+        if (slide.animation?.type !== "art") return slide
+        return { ...slide, animation: { ...slide.animation, scene: rename(slide.animation.scene), art: slide.animation.art.map((a) => ({ ...a, file: rename(a.file) })) } }
+    })
+    return { ...before, presentation: made.presentation, hash: made.hash, files, slides: keepChoices(before.slides, after) }
 }
 
 function getUnion(boxes: number[][]): [number, number, number, number] {

@@ -39,6 +39,15 @@ describe("AccessGuard", () => {
         expect(guard.enter("switcher", "123456", "123456", "tablet", 100_000)).toBe("ok")
     })
 
+    it("knows one device by its network", () => {
+        const guard = new AccessGuard()
+        for (let i = 0; i < 5; i++) guard.enter(`id${i}`, "1", "123456", `2001:db8:1:2::${i}`, i)
+        expect(guard.enter("a", "123456", "123456", "2001:db8:1:2::99", 10)).toBe("wait")
+        for (let i = 0; i < 5; i++) guard.enter(`v${i}`, "1", "123456", "::ffff:192.168.0.9", i)
+        expect(guard.enter("b", "123456", "123456", "192.168.0.9", 10)).toBe("wait")
+        expect(guard.enter("c", "123456", "123456", "192.168.0.10", 10)).toBe("ok")
+    })
+
     it("does not count old mistakes", () => {
         const guard = new AccessGuard()
         for (let i = 0; i < 8; i++) expect(guard.enter("a", "1", "123456", "tablet", i * 40_000)).toBe("wrong")

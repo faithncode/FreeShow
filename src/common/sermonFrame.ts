@@ -6,7 +6,7 @@ export type FrameArea = [number, number, number, number]
 type Rect = { left: number; top: number; right: number; bottom: number }
 export type FrameText = Rect & { index: number; words: string; size: number; visible: boolean }
 // others: text that is not from the slide
-export type FrameReport = { texts: FrameText[]; others: { text: string; size: number }[] }
+export type FrameReport = { texts: FrameText[]; others: (Rect & { text: string; size: number })[] }
 
 const MIN_POINT = 64
 const MIN_VERSE = 70
@@ -30,17 +30,33 @@ const SCRIPT = `(() => {
     root.classList.add("hold")
     const words = (text) => text.trim().split(/\\s+/).filter(Boolean)
     const visible = (elem) => {
+        let opacity = 1
         for (let e = elem; e; e = e.parentElement) {
             const style = getComputedStyle(e)
-            if (style.display === "none" || style.visibility !== "visible" || Number(style.opacity) < 0.5) return false
+            if (style.display === "none" || style.visibility !== "visible") return false
+            opacity *= Number(style.opacity)
         }
-        return true
+        const color = getComputedStyle(elem).color.match(/rgba\\([^)]*,\\s*([\\d.]+)\\)/)
+        return opacity * (color ? Number(color[1]) : 1) >= 0.5
     }
     // a scaled element looks smaller than its font size
     const size = (elem) => {
         const box = elem.getBoundingClientRect()
-        const scale = elem.offsetHeight ? Math.min(1, box.height / elem.offsetHeight) : 1
+        const scale = elem.offsetHeight && elem.offsetWidth ? Math.min(1, box.height / elem.offsetHeight, box.width / elem.offsetWidth) : 1
         return Math.round(parseFloat(getComputedStyle(elem).fontSize) * (scale > 0.99 ? 1 : scale) * 10) / 10
+    }
+    // a parent that hides what is outside of it
+    const cut = (elem, box) => {
+        for (let e = elem; e && e !== document.body; e = e.parentElement) {
+            const style = getComputedStyle(e)
+            if (e !== elem && style.overflow !== "visible") {
+                const parent = e.getBoundingClientRect()
+                if (box.left < parent.left - 3 || box.right > parent.right + 3 || box.top < parent.top - 3 || box.bottom > parent.bottom + 3) return true
+            }
+            const inset = style.clipPath.match(/^inset\\(([^)]*?)(?: round.*)?\\)$/)
+            if (inset ? inset[1].split(" ").some((a) => parseFloat(a) > 0) : style.clipPath !== "none") return true
+        }
+        return false
     }
     function fill(text) {
         document.querySelectorAll("[data-text]").forEach((elem) => {
@@ -56,21 +72,36 @@ const SCRIPT = `(() => {
             const range = document.createRange()
             range.selectNodeContents(elem)
             const line = range.getBoundingClientRect()
-            return { index: Number(elem.dataset.text), words: elem.textContent, size: size(elem), visible: visible(elem), left: Math.min(box.left, line.left), right: Math.max(box.right, line.right), top: box.top, bottom: elem.scrollHeight - elem.clientHeight > parseFloat(getComputedStyle(elem).fontSize) * 0.6 ? box.top + elem.scrollHeight : box.bottom }
+            return { index: Number(elem.dataset.text), words: elem.textContent, size: size(elem), visible: visible(elem) && !cut(elem, line), left: Math.min(box.left, line.left), right: Math.max(box.right, line.right), top: box.top, bottom: elem.scrollHeight - elem.clientHeight > parseFloat(getComputedStyle(elem).fontSize) * 0.6 ? box.top + elem.scrollHeight : box.bottom }
         })
         const others = []
         const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
         while (walker.nextNode()) {
             const elem = walker.currentNode.parentElement
             const text = walker.currentNode.textContent.trim()
-            if (text && !elem.closest("[data-text],script,style,title,desc")) others.push({ text, size: size(elem) })
+            if (text && !elem.closest("[data-text],script,style,title,desc")) {
+                const range = document.createRange()
+                range.selectNodeContents(walker.currentNode)
+                const { left, top, right, bottom } = range.getBoundingClientRect()
+                // the lines of a font are higher than its numbers
+                const space = (bottom - top) * 0.25
+                others.push({ text, size: size(elem), left, right, top: top + space, bottom: bottom - space })
+            }
         }
+        // words made by the style
+        document.querySelectorAll("body *").forEach((elem) => {
+            for (const part of ["::before", "::after"]) {
+                const text = (getComputedStyle(elem, part).content.match(/"[^"]*"/g) || []).join("").replace(/"/g, "")
+                if (/\\p{L}/u.test(text)) others.push({ text, size: 99, left: 0, right: 0, top: 0, bottom: 0 })
+            }
+        })
         return { texts, others }
     }
     addEventListener("message", async ({ source, data }) => {
         if (source !== parent || !data) return
         const answer = (value) => parent.postMessage({ ...value, id: data.id }, "*")
         if (data.type === "ping") answer({ type: "pong" })
+        if (data.type === "measure") answer({ type: "report", report: measure() })
         if (data.type === "play") {
             root.classList.remove("hold")
             dispatchEvent(new Event("play"))
@@ -129,6 +160,7 @@ export function checkFrameReport(report: FrameReport, text: SermonTexts, area: F
     })
 
     report.others.forEach((a) => {
+        if (report.texts.some((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > EDGE && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE)) problems.add("a number is over the text")
         if (/\p{L}/u.test(a.text)) problems.add(`words that are not on the slide: ${a.text.slice(0, 30)}`)
         else if (!(a.size >= MIN_OTHER)) problems.add(`number is ${a.size}px, at least ${MIN_OTHER}px`)
     })

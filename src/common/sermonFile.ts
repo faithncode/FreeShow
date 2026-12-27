@@ -51,11 +51,12 @@ export function isSameSermon(show: any, slide: any): boolean {
     if (list?.type !== "list") return true
 
     const others = Object.values<any>(show?.slides || {}).filter((a) => a?.sermon?.animation?.type === "list" && a.sermon.animation.id === list.id)
-    return others.every((a) => hasSameWords(a.sermon, a.items))
+    const words = others.map((a) => plain(a.sermon.text.join("")))
+    return others.every((a) => hasSameWords(a.sermon, a.items)) && list.items.every((a: SermonTexts) => words.includes(plain(a.join(""))))
 }
 
 // making a file
-export type SermonSourceFile = { name: string; path?: string; hash?: string; presentation?: any; sermon?: SermonFile; folder?: string; error?: string }
+export type SermonSourceFile = { name: string; path?: string; hash?: string; warnings?: string[]; presentation?: any; sermon?: SermonFile; folder?: string; error?: string }
 export type SermonSave = { folder: string; name: string; sermon: Omit<SermonFile, "format" | "version" | "files">; files: { name: string; path?: string; data?: string; optional?: boolean }[]; hash?: string }
 
 export type SermonCheck = { errors: string[]; warnings: string[]; animated: number; sermon: SermonFile | null }

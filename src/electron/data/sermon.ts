@@ -49,7 +49,7 @@ export async function openSermonSource(filePath: string, importsPath = getDataFo
 
     return withTempFolder(filePath, failed(DAMAGED), async (temp) => {
         const filesFolder = path.join(temp, "files")
-        const { errors, sermon, newName } = await unpack(filePath, filesFolder)
+        const { errors, warnings, sermon, newName } = await unpack(filePath, filesFolder)
         if (!sermon) return failed(errors.join(" "))
 
         // the presentation is kept as well, to put it in the new file
@@ -57,7 +57,7 @@ export async function openSermonSource(filePath: string, importsPath = getDataFo
         await cp(filesFolder, folder, { recursive: true })
         const presentationPath = path.join(folder, sermon.presentation)
         const presentation = await pptToShow(presentationPath)
-        return presentation ? { name, path: presentationPath, hash: getHash(await readFile(presentationPath)), presentation, sermon, folder } : failed("The presentation in the file could not be read.")
+        return presentation ? { name, path: presentationPath, hash: getHash(await readFile(presentationPath)), warnings, presentation, sermon, folder } : failed("The presentation in the file could not be read.")
     })
 }
 

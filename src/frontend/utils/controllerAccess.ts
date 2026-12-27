@@ -3,6 +3,12 @@
 const TRIES = 5
 const WAIT = 30_000
 
+// one device can have many IPv6 addresses in the same network, and one IPv4 address in two forms
+function getNetwork(address: string) {
+    const ip = address.replace(/^::ffff:/i, "")
+    return ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip
+}
+
 export class AccessGuard {
     // the password each connection has given, so a changed password is asked for again
     private entered = new Map<string, string>()
@@ -18,6 +24,7 @@ export class AccessGuard {
 
     // from: the address of the computer, so somebody who guesses can not keep the others out
     enter(id: string, given: unknown, password: string, from = "", now = Date.now()): "ok" | "wrong" | "wait" {
+        from = getNetwork(from)
         const wrong = (this.wrong.get(from) || []).filter((time) => now - time < WAIT)
         this.wrong.set(from, wrong)
         if (wrong.length >= TRIES) return "wait"
