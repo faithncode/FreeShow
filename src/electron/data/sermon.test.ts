@@ -16,9 +16,9 @@ vi.mock("../utils/files", () => {
     }
 })
 
-vi.mock("../output/ppt/pptToShow", () => ({ pptToShow: vi.fn(async (filePath: string) => (require("fs").readFileSync(filePath, "utf8") === "bad" ? null : { from: require("path").basename(filePath) })) }))
+vi.mock("../output/ppt/pptToShow", () => ({ pptToShow: vi.fn(async (filePath: string) => (!require("fs").existsSync(filePath) ? null : { from: require("path").basename(filePath) })) }))
 
-import { readSermonFile } from "./sermon"
+import { openSermonSource, readSermonFile, saveSermonFile } from "./sermon"
 import { compressToZip } from "./zip"
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "sermon-test-"))
@@ -87,5 +87,74 @@ describe("readSermonFile", () => {
             expect(result.sermon).toBeNull()
             expect(result.errors[0]).toContain("damaged")
         }
+    })
+})
+
+describe("saveSermonFile", () => {
+    const sources = path.join(root, "sources")
+    fs.mkdirSync(sources)
+    const source = (name: string, content: string) => (fs.writeFileSync(path.join(sources, name), content), path.join(sources, name))
+    const get = () => ({
+        folder: sources,
+        name: "Caleb's Heart: இருதயம் 2026-12-27",
+        sermon: { title: "Caleb's Heart", presentation: "slides.pptx", theme: { background: "bg.jpg", font: "font.ttf" }, slides: [{ text: ["John 3:16", "For God"], animation: { type: "verse" } }] } as any,
+        files: [
+            { name: "slides.pptx", path: source("My PPT.pptx", "slides") },
+            { name: "bg.jpg", path: source("bg.jpg", "background") },
+            { name: "font.ttf", data: Buffer.from("font").toString("base64") }
+        ]
+    })
+
+    it("saves a file that is imported without warnings", async () => {
+        const saved = await saveSermonFile(get())
+        expect(path.basename(saved.path!)).toBe("Caleb's Heart இருதயம் 2026-12-27.sermon")
+        const result = await readSermonFile(saved.path!, imports)
+        expect(result).toMatchObject({ errors: [], warnings: [] })
+        expect(result.sermon?.slides[0].animation).toEqual({ type: "verse" })
+    })
+
+    it("never saves over a file", async () => {
+        const first = fs.readFileSync((await saveSermonFile(get())).path!)
+        const third = await saveSermonFile(get())
+        expect(path.basename(third.path!)).toBe("Caleb's Heart இருதயம் 2026-12-27 v3.sermon")
+        expect(fs.readFileSync(path.join(sources, "Caleb's Heart இருதயம் 2026-12-27 v2.sermon")).equals(first)).toBe(true)
+    })
+
+    it("leaves nothing when a file is missing", async () => {
+        const data = get()
+        data.name = "Missing"
+        data.files[1].path = path.join(sources, "gone.jpg")
+        vi.spyOn(console, "error").mockImplementation(() => {})
+        const saved = await saveSermonFile(data)
+        expect(saved.error).toContain("bg.jpg")
+        expect(fs.readdirSync(sources).some((a) => a.startsWith("Missing"))).toBe(false)
+    })
+
+    it("does not save what cannot be imported", async () => {
+        const data = get()
+        data.name = "Bad"
+        data.sermon.slides = []
+        expect((await saveSermonFile(data)).error).toBeTruthy()
+        expect(fs.readdirSync(sources).some((a) => a.startsWith("Bad"))).toBe(false)
+    })
+})
+
+describe("openSermonSource", () => {
+    it("opens a presentation", async () => {
+        const file = path.join(root, "Deck.pptx")
+        fs.writeFileSync(file, "slides")
+        expect(await openSermonSource(file, imports)).toMatchObject({ name: "Deck", path: file, presentation: { from: "Deck.pptx" } })
+    })
+
+    it("opens a saved file with its presentation and its choices", async () => {
+        const result = await openSermonSource(await make("again"), imports)
+        expect(result.sermon?.slides).toHaveLength(1)
+        expect(fs.readFileSync(result.path!, "utf8")).toBe("slides")
+        expect(fs.readFileSync(path.join(result.folder!, "bg.jpg"), "utf8")).toBe("background")
+    })
+
+    it("says when it cannot be opened", async () => {
+        expect((await openSermonSource(path.join(root, "nothing.pptx"), imports)).error).toBeTruthy()
+        expect((await openSermonSource(path.join(root, "text.sermon"), imports)).error).toBeTruthy()
     })
 })

@@ -16,18 +16,24 @@ import { compositeBackgroundOnly, compositeSlideImage } from "./powerpointCompos
 
 type ImportOptions = {
     mergeNoTextSlides?: boolean
+    // only read it, no show is made
+    readOnly?: boolean
+    // the slides as in the presentation, before pictures are merged
+    onSource?: (file: any, slides: any[]) => void
     // the slide ids have the same order as the slides in the presentation
     onShow?: (file: any, show: Show, slideIds: (string | undefined)[]) => void
     onDone?: () => void
 }
 
 export function convertPowerpoint(files: any[], options: ImportOptions = {}) {
-    activePopup.set("alert")
-    alertMessage.set("popup.importing")
+    if (!options.readOnly) {
+        activePopup.set("alert")
+        alertMessage.set("popup.importing")
+    }
 
     // use selected category (or Presentation if no specific is selected)
     let categoryId = get(drawerTabsData).shows?.activeSubTab
-    if (categoryId === "all" || categoryId === "unlabeled") categoryId = createCategory("presentation", "presentation", { isDefault: true })
+    if (categoryId === "all" || categoryId === "unlabeled") categoryId = options.readOnly ? null : createCategory("presentation", "presentation", { isDefault: true })
 
     const tempShows: any[] = []
     // When ON: pin the layout background to every text slide so it persists
@@ -57,6 +63,7 @@ export function convertPowerpoint(files: any[], options: ImportOptions = {}) {
             const contentFolder = content.contentFolder || (Object.values(contentPaths)[0] ? (Object.values(contentPaths)[0] as string).replace(/[/\\][^/\\]+$/, "") : "")
 
             const convertedSlides = pkg.getSlides()
+            options.onSource?.(file, convertedSlides)
             let slides: { [key: string]: Slide } = {}
             let layouts: SlideData[] = []
             let firstSlideId = ""
@@ -233,7 +240,7 @@ export function convertPowerpoint(files: any[], options: ImportOptions = {}) {
             tempShows.push({ id: uid(), show })
         }
 
-        if (tempShows.length || !options.onDone) setTempShows(tempShows)
+        if (!options.readOnly && (tempShows.length || !options.onDone)) setTempShows(tempShows)
         options.onDone?.()
     }, 10)
 }

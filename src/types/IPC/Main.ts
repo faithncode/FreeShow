@@ -1,3 +1,4 @@
+import type { SermonSave, SermonSourceFile } from "../../common/sermonFile"
 import type { Display } from "electron"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
@@ -96,6 +97,8 @@ export enum Main {
     DOES_MEDIA_EXIST = "DOES_MEDIA_EXIST",
     GET_THUMBNAIL = "GET_THUMBNAIL",
     SAVE_IMAGE = "SAVE_IMAGE",
+    OPEN_SERMON_SOURCE = "OPEN_SERMON_SOURCE",
+    SAVE_SERMON = "SAVE_SERMON",
     PDF_TO_IMAGE = "PDF_TO_IMAGE",
     READ_EXIF = "READ_EXIF",
     MEDIA_CODEC = "MEDIA_CODEC",
@@ -243,6 +246,8 @@ export interface MainSendPayloads {
     [Main.OUTPUT]: "true" | "false"
     [Main.DOES_MEDIA_EXIST]: { path: string; creationTime?: number; noCache?: boolean }
     [Main.GET_THUMBNAIL]: { input: string; size: number }
+    [Main.OPEN_SERMON_SOURCE]: { path: string }
+    [Main.SAVE_SERMON]: SermonSave
     [Main.SAVE_IMAGE]: { id?: string; path?: string; base64?: string; buffer?: ArrayBuffer; filePath?: string[]; format?: "png" | "jpg"; openFolder?: boolean }
     [Main.PDF_TO_IMAGE]: { filePath: string }
     [Main.READ_EXIF]: { id: string }
@@ -399,6 +404,8 @@ export interface MainReturnPayloads {
     [Main.DOES_MEDIA_EXIST]: Promise<{ path: string; exists: boolean; creationTime?: number }>
     [Main.GET_THUMBNAIL]: Promise<{ output: string; input: string; size: number }>
     [Main.SAVE_IMAGE]: Promise<string>
+    [Main.OPEN_SERMON_SOURCE]: Promise<SermonSourceFile>
+    [Main.SAVE_SERMON]: Promise<{ path?: string; error?: string }>
     // [Main.PDF_TO_IMAGE]: Promise<string[]>
     [Main.READ_EXIF]: Promise<{ id: string; exif: ExifData | undefined }>
     [Main.MEDIA_CODEC]: Promise<MediaCodecInfo>

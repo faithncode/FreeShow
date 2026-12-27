@@ -53,6 +53,10 @@ export function isSameSermon(show: any, slide: any): boolean {
     return others.every((a) => hasSameWords(a.sermon, a.items))
 }
 
+// making a file
+export type SermonSourceFile = { name: string; path?: string; presentation?: any; sermon?: SermonFile; folder?: string; error?: string }
+export type SermonSave = { folder: string; name: string; sermon: Omit<SermonFile, "format" | "version" | "files">; files: { name: string; path?: string; data?: string }[] }
+
 export type SermonCheck = { errors: string[]; warnings: string[]; animated: number; sermon: SermonFile | null }
 
 const PICTURE = /\.(jpe?g|png|webp)$/i

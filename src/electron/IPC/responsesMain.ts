@@ -26,6 +26,7 @@ import { checkIfMediaDownloaded, downloadLessonsMedia, downloadMedia } from "../
 import { importShow } from "../data/import"
 import { save } from "../data/save"
 import { _store, appDataPath, config, createStores, getStore, getStoreValue, setStoreValue } from "../data/store"
+import { openSermonSource, saveSermonFile } from "../data/sermon"
 import { captureSlide, doesMediaExist, getThumbnail, getThumbnailFolderPath, pdfToImage, saveImage } from "../data/thumbnails"
 import { saveLinkSettings, sendLink, startLink, stopLink } from "../link/link"
 import { readLinkShows, removeLinkShows, writeLinkShows } from "../link/linkFiles"
@@ -131,6 +132,8 @@ export const mainResponses: MainResponses = {
     [Main.DOES_MEDIA_EXIST]: (data) => doesMediaExist(data),
     [Main.GET_THUMBNAIL]: async (data) => await getThumbnail(data),
     [Main.SAVE_IMAGE]: (data) => saveImage(data),
+    [Main.OPEN_SERMON_SOURCE]: (data) => openSermonSource(data.path),
+    [Main.SAVE_SERMON]: (data) => saveSermonFile(data),
     [Main.PDF_TO_IMAGE]: (data) => pdfToImage(data),
     [Main.READ_EXIF]: (data) => readExifData(data),
     [Main.MEDIA_CODEC]: (data) => getMediaCodec(data),
