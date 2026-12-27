@@ -28,6 +28,7 @@
     import PdfOutput from "./layers/PdfOutput.svelte"
     import SceneMedia from "./layers/SceneMedia.svelte"
     import SermonLayer from "./layers/SermonLayer.svelte"
+    import { keepWarm } from "./layers/sermonPlayer"
     import { getLayoutChoice } from "./layers/sermonState"
     import SlideContent from "./layers/SlideContent.svelte"
     import RepaintTick from "./RepaintTick.svelte"
@@ -421,6 +422,9 @@
     // LIVE SERMON
     // drawn over the normal slide, which stays under it if anything is wrong with the animation
     $: sermon = currentOutput?.sermonMode && currentOutput.sermonMode !== "normal" && layers.includes("slide") && !sceneHideLayers ? $showsCache[actualSlide?.id || ""]?.sermon : undefined
+
+    // the real output is ready before the first slide
+    $: if ($currentWindow === "output" && !mirror && !preview) keepWarm(!!currentOutput?.sermonMode && currentOutput.sermonMode !== "normal")
 
     $: sermonFade = Math.max(...[transitions.media, actualTextTransition].map((a) => (a?.type === "none" ? 0 : (a?.duration ?? 500))))
 

@@ -18,6 +18,8 @@ One `.sermon` file holds the sermon presentation (the real PPTX) and the animati
 ## Camera shots
 Every slide has a planned shot. Right-click a slide, **Camera shot**, to see all shots with that slide in them, and choose another. A shot without room for the text at full size cannot be chosen.
 
+The button in the corner of each slide shows its shot. Click it for **No camera**, and again for the planned shot. This does not start the slide.
+
 ## Camera page for the switcher
 For the person at the switcher, on a computer, tablet or phone on the same network. Turn on **Controller** in Settings, Connection, and open `http://<address of this computer>:5512/camera`.
 

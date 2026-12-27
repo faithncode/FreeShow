@@ -47,6 +47,33 @@
     let urls: { [name: string]: string } = {}
     $: src = (name: string) => urls[name] || ""
 
+    // The normal slide is never seen before its animation: the background covers it until the animation is ready.
+    // Not for long, as the normal slide is better than no words.
+    const COVER_LIMIT = 3000
+    let covering = false
+    let gaveUp = false
+    let coverTimeout: NodeJS.Timeout | null = null
+    $: startCover(JSON.stringify([slide?.animation ? slide : null, choice]))
+
+    function startCover(_slideKey: string) {
+        gaveUp = false
+        updateCover()
+    }
+
+    function updateCover() {
+        const isCamera = !!choice && isSermonLayout(choice) && !!getSermonLayout(choice).plain
+        const needed = (!!slide?.animation || isCamera) && !visible && !gaveUp
+        if (needed === covering) return
+        covering = needed
+        if (coverTimeout) clearTimeout(coverTimeout)
+        coverTimeout = needed ? setTimeout(showNormal, COVER_LIMIT) : null
+    }
+
+    function showNormal() {
+        gaveUp = true
+        updateCover()
+    }
+
     // only load again when the sermon is different
     $: sermonKey = JSON.stringify(sermon)
     let fontName = ""
@@ -63,6 +90,7 @@
     function frames(elem: HTMLElement) {
         const made = new SermonPlayer(elem, () => {
             visible = false
+            showNormal()
             setShown()
         })
         player = made
@@ -83,36 +111,71 @@
         shownKey = ""
         art = null
         scenes = []
+        files = new Map()
+        loaded = new Set()
+        missing = new Set()
+        pages = {}
 
         try {
             // all slides need these, the title pictures are only needed by their own slide
+            // first, as it covers the normal slide
+            await loadUrl(theme.background)
             const shared = [theme.background, theme.subject, theme.title].filter((name): name is string => !!name)
             const others = Object.keys(sermon.files).filter((name) => ![theme.font, ...shared, ...Object.values(theme.cameras || {})].includes(name))
-            const notLoaded = new Set<string>()
             const cameras = samples || still ? Object.values(theme.cameras || {}) : []
             const font = loadUrl(theme.font).then((url) => getSermonFont(url))
-            const newPages: { [name: string]: string } = {}
-            const loadPage = async (name: string) => (newPages[name] = await (await fetch(await loadUrl(name))).text())
             let newFont = ""
             const pageFont = others.some(isPage) ? loadUrl(theme.font).then(async (url) => (newFont = await getDataUrl(url))) : null
-            const loading = Promise.all([font, pageFont, ...cameras.map((name) => loadUrl(name).catch(() => "")), ...shared.map(loadPicture), ...others.map((name) => (isPage(name) ? loadPage(name) : loadPicture(name)).catch(() => notLoaded.add(name)))])
+            // only what the slide of now needs, the other slides come after it
+            const loading = Promise.all([font, pageFont, ...cameras.map((name) => loadUrl(name).catch(() => "")), ...shared.map(loadPicture), ...getSlideFiles(slide).map(loadFile)])
             await Promise.race([loading, new Promise((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))])
             if (destroyed || key !== sermonKey) return
 
             fontName = await font
-            missing = notLoaded
-            pages = newPages
             fontData = newFont
-            if (missing.size) console.error("Live Sermon pictures could not be loaded:", [...missing])
             ready = true
             onReady?.()
+
+            for (const name of others) {
+                await loadFile(name)
+                if (destroyed || key !== sermonKey) return
+            }
+            if (missing.size) console.error("Live Sermon files could not be loaded:", [...missing])
         } catch (err) {
             if (destroyed || key !== sermonKey) return
             console.error("Live Sermon animations are off, the normal slides are shown:", err)
+            showNormal()
             if (attempt === 0) onFailed?.()
             if (attempt < RETRIES) retryTimeout = setTimeout(() => load(key, attempt + 1), 3000)
         }
     }
+
+    // the files of the slides, each is loaded once
+    let files = new Map<string, Promise<void>>()
+    let loaded = new Set<string>()
+    const getSlideFiles = (slide: Slide["sermon"] | undefined): string[] => {
+        const animation = slide?.animation
+        if (animation?.type === "html") return [animation.file, ...(animation.assets || [])]
+        return animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : []
+    }
+    function loadFile(name: string): Promise<void> {
+        const known = files.get(name)
+        if (known) return known
+
+        // of the sermon that is loaded now
+        const [isMissing, isLoaded, texts] = [missing, loaded, pages]
+        const load = async () => {
+            if (isPage(name)) texts[name] = await (await fetch(await loadUrl(name))).text()
+            else await loadPicture(name)
+        }
+        const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))
+        const loading = Promise.race([load(), late])
+            .catch(() => void isMissing.add(name))
+            .then(() => void isLoaded.add(name))
+        files.set(name, loading)
+        return loading
+    }
+    const showNow = () => !destroyed && ready && show(slide, choice)
 
     async function loadUrl(name: string) {
         const url = await getUrl(name)
@@ -128,6 +191,7 @@
 
     let shown: SermonLayoutId | "art" | null = null
     function setShown() {
+        updateCover()
         const layout = visible ? (art ? "art" : layoutId) : null
         if (layout === shown) return
         shown = layout
@@ -146,6 +210,7 @@
         setShown()
         if (retryTimeout) clearTimeout(retryTimeout)
         if (leaving) clearTimeout(leaving)
+        if (coverTimeout) clearTimeout(coverTimeout)
     })
 
     // the scenes that have been shown, so they can fade
@@ -160,6 +225,13 @@
     function show(slide: Slide["sermon"] | undefined, choice: SermonLayoutChoice | undefined) {
         const key = JSON.stringify([slide || null, choice || "text"])
         if (key === shownKey) return
+
+        const waitFor = getSlideFiles(slide).filter((name) => !loaded.has(name))
+        if (waitFor.length) {
+            Promise.all(waitFor.map(loadFile)).then(showNow)
+            return
+        }
+
         const previous = shownKey ? JSON.parse(shownKey)[0] : null
         shownKey = key
 
@@ -177,9 +249,11 @@
             const held = choice && isSermonLayout(choice) && getSermonLayout(choice).plain ? choice : null
             if (held) showCamera(held)
             visible = !!held || (!!slide?.animation && draw(slide, previous))
+            if (!visible) gaveUp = true
         } catch (err) {
             console.error("Live Sermon animation failed, the normal slide is shown:", err)
             visible = false
+            gaveUp = true
         }
         setShown()
     }
@@ -215,7 +289,10 @@
             lastPoint = 0
             if (textElem) clearText(textElem)
             useLayout(id)
-        } else player?.leave(true)
+        } else {
+            player?.leave(true)
+            gaveUp = true
+        }
         visible = !!id
         setShown()
     }
@@ -328,7 +405,8 @@
     const place = (box: number[]) => `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;${box[3] ? `height:${box[3]}px;` : ""}`
 </script>
 
-<div class="sermon" class:visible class:still bind:clientWidth={width} bind:clientHeight={height} out:fade={{ duration: fadeDuration }} data-sermon={visible ? animation?.type : "off"}>
+<div class="sermon" class:visible class:covering class:still bind:clientWidth={width} bind:clientHeight={height} out:fade={{ duration: fadeDuration }} data-sermon={visible ? animation?.type : "off"}>
+    {#if covering && !ready && src(theme.background)}<img class="cover" src={src(theme.background)} alt="" />{/if}
     {#if ready}
         <div class="page" style="{colors}transform: translate(-50%, -50%) scale({Math.min(width / 1920, height / 1080)});font-family: '{fontName}';">
             <img class="full" src={src(theme.background)} alt="" />
@@ -381,6 +459,17 @@
     }
     .sermon.visible {
         opacity: 1;
+    }
+
+    .sermon.covering {
+        opacity: 1;
+        transition: none;
+    }
+    .cover {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
     }
 
     .page {

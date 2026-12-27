@@ -2,9 +2,8 @@
     import { isTextLayout, SERMON_LAYOUTS, SERMON_MODES, type SermonLayoutId } from "../../../../common/sermonLayouts"
     import { activePopup, activeShow, outputs, popupData, showsCache } from "../../../stores"
     import { getLayoutRef } from "../../helpers/show"
-    import { _show } from "../../helpers/shows"
-    import { refreshOut } from "../../helpers/output"
     import SermonLayer from "../../output/layers/SermonLayer.svelte"
+    import { setSlideShot } from "../../output/layers/sermonShot"
     import { setSermonMode } from "../../output/layers/sermonState"
     import T from "../../helpers/T.svelte"
 
@@ -27,18 +26,7 @@
     let shown: { [id: string]: string | null } = {}
 
     function choose(id: SermonLayoutId | "") {
-        slideIds.forEach((slideId) => {
-            const data = { ...$showsCache[showId].slides[slideId].sermon! }
-            if (id) data.chosen = id
-            else delete data.chosen
-            _show(showId).slides([slideId]).set({ key: "sermon", value: data })
-        })
-        // show it at once if the slide is on an output
-        const liveIds = Object.keys($outputs).filter((id) => {
-            const live = $outputs[id].sermonMode ? $outputs[id].out?.slide : null
-            return live?.id === showId && slideIds.includes(ref[live.index ?? -1]?.id)
-        })
-        if (liveIds.length) refreshOut(liveIds)
+        setSlideShot(showId, slideIds, id)
         activePopup.set(null)
     }
 

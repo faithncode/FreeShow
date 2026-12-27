@@ -661,6 +661,8 @@
         "interaction": "New interaction"
     },
     "show": {
+        "sermon_no_camera": "Show without camera",
+        "sermon_use_camera": "Use the planned camera shot",
         "name": "Name",
         "category": "Category",
         "arrangement": "Arrangement",

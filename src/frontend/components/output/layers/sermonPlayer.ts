@@ -9,6 +9,32 @@ const MISSED_PINGS = 4
 const LEAVE_TIME = 420
 const MOVEMENT = 5000
 
+// Starting the process for locked frames takes most of a second. An empty frame keeps it running, so the first slide is as fast as the others.
+let warmFrame: HTMLIFrameElement | null = null
+let isWarm = false
+export function keepWarm(on: boolean) {
+    isWarm = on
+    if (on && warmFrame) return
+    warmFrame?.remove()
+    warmFrame = null
+    if (!on) return
+
+    warmFrame = document.createElement("iframe")
+    warmFrame.setAttribute("sandbox", "allow-scripts")
+    warmFrame.setAttribute("tabindex", "-1")
+    warmFrame.setAttribute("aria-hidden", "true")
+    warmFrame.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none;"
+    warmFrame.srcdoc = "<!DOCTYPE html>"
+    document.body.append(warmFrame)
+}
+// a page that hangs stops the process for all of them, it only ends when no frame is left
+function restartProcess() {
+    if (!isWarm) return
+    keepWarm(false)
+    isWarm = true
+    setTimeout(() => isWarm && keepWarm(true), 3000)
+}
+
 export type PlayRequest<Id extends string> = { page: string; text: SermonTexts; verse?: boolean; areas: { id: Id; area: FrameArea }[]; still?: boolean }
 
 export class SermonPlayer {
@@ -71,12 +97,15 @@ export class SermonPlayer {
         frame.getBoundingClientRect()
 
         let problems: string[] = ["the page did not load"]
-        if (await loaded) {
+        const hasLoaded = await loaded
+        if (!hasLoaded) restartProcess()
+        if (hasLoaded) {
             for (const { id, area } of areas) {
                 if (turn !== this.turn) break
                 const answer = await this.ask(frame, { type: "start", area, text })
                 if (!answer) {
                     problems = ["the page does not answer"]
+                    restartProcess()
                     break
                 }
                 let report = answer.report
@@ -178,6 +207,7 @@ export class SermonPlayer {
     private lose(frame: HTMLIFrameElement, why: string) {
         if (frame !== this.current) return
         console.error(`Live Sermon: the normal slide is shown, ${why}`)
+        restartProcess()
         this.leave(true)
         this.onLost()
     }

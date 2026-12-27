@@ -1,5 +1,6 @@
 <script lang="ts">
     import { getSermonLayout, isSermonLayout } from "../../../common/sermonLayouts"
+    import { setSlideShot } from "../output/layers/sermonShot"
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
@@ -276,6 +277,10 @@
     // LIVE SERMON
     $: sermonShotId = slide?.sermon?.animation && Object.values($outputs).some((a) => a.sermonMode === "camera") ? slide.sermon.chosen || (slide.sermon.animation.type === "art" ? "" : slide.sermon.shot) : ""
     $: sermonShot = isSermonLayout(sermonShotId) ? getSermonLayout(sermonShotId).name : ""
+    // one click: only the slide, and again: the planned shot
+    $: canTurnCameraOff = !!sermonShot && slide?.sermon?.animation?.type !== "art" && !isLocked
+    $: noCamera = sermonShotId === "text"
+    const toggleCamera = () => setSlideShot(showId, [layoutSlide.id], noCamera ? (slide.sermon?.shot === "text" ? "side" : "") : "text")
 </script>
 
 <div class="main" class:active class:focused style="{output?.color ? 'outline: 2px solid ' + getOutputColor(output.color) + ';' : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || noQuickEdit ? 100 / columns : 100}%;">
@@ -453,7 +458,14 @@
                         <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : name || "—"}</span>
 
                         {#if sermonShot}
-                            <span class="sermonShot">{sermonShot}</span>
+                            {#if canTurnCameraOff}
+                                <button class="sermonShot" class:noCamera data-title={translateText(noCamera ? "show.sermon_use_camera" : "show.sermon_no_camera")} aria-pressed={noCamera} on:mousedown|stopPropagation on:dblclick|stopPropagation on:click|stopPropagation={toggleCamera}>
+                                    <span>{sermonShot}</span>
+                                    <Icon id="videocam" size={0.9} white custom />
+                                </button>
+                            {:else}
+                                <span class="sermonShot">{sermonShot}</span>
+                            {/if}
                         {/if}
 
                         <!-- group is locked! -->
@@ -498,6 +510,32 @@
         white-space: nowrap;
         font-size: 0.75em;
         opacity: 0.8;
+    }
+    button.sermonShot {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        inset-inline-end: 2px;
+        padding: 3px 5px;
+        border: 0;
+        border-radius: 4px;
+        font-family: inherit;
+        font-weight: inherit;
+        color: inherit;
+        background: none;
+        cursor: pointer;
+    }
+    button.sermonShot span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    button.sermonShot:hover,
+    button.sermonShot:focus-visible {
+        opacity: 1;
+        background: var(--hover);
+    }
+    button.sermonShot.noCamera :global(svg) {
+        opacity: 0.35;
     }
 
     .main {
