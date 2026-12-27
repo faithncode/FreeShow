@@ -1,3 +1,4 @@
+import { AtemLink } from "../atem/AtemLink"
 import { app, ipcMain, powerSaveBlocker } from "electron"
 import { mainWindow, powerSaveBlockerId, resetMainWindow } from ".."
 import { Main } from "../../types/IPC/Main"
@@ -34,6 +35,9 @@ export async function exitApp() {
     console.info("Closing app!")
 
     dialogClose = false
+
+    // the camera boxes go back to how they were
+    await AtemLink.stop()
 
     SpeechToText.stop()
 

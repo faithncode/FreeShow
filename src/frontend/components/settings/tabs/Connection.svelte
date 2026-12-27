@@ -21,6 +21,7 @@
     import Tip from "../../main/Tip.svelte"
     import { stopPcoPlanChangeWatcher } from "../../../utils/pcoPlanSync"
     import { os } from "../../../stores"
+    import AtemSettings from "./AtemSettings.svelte"
     import LinkSettings from "./LinkSettings.svelte"
     import NumpadSettings from "./NumpadSettings.svelte"
     import StanzaPressSettings from "./StanzaPressSettings.svelte"
@@ -290,6 +291,8 @@
 </InputRow>
 
 <LinkSettings />
+
+<AtemSettings />
 
 <StanzaTextSettings />
 

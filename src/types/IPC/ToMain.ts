@@ -1,3 +1,4 @@
+import type { AtemStatus } from "../AtemLink"
 import type { ICommonTagsResult } from "music-metadata"
 import type { ContentProviderId } from "../../electron/contentProviders/base/types"
 import type { LinkMessage, LinkStatus } from "../Link"
@@ -7,6 +8,7 @@ import type { TrimmedShows } from "../Show"
 export enum ToMain {
     ALERT = "ALERT",
     TOAST = "TOAST",
+    ATEM_STATUS = "ATEM_STATUS",
     MENU = "MENU",
     API = "API",
     SPELL_CHECK = "SPELL_CHECK",
@@ -49,6 +51,7 @@ export enum ToMain {
 export interface ToMainSendPayloads {
     [ToMain.ALERT]: string
     [ToMain.TOAST]: string
+    [ToMain.ATEM_STATUS]: AtemStatus
     [ToMain.MENU]: string
     [ToMain.API]: { action: string; data?: any }
     [ToMain.SPELL_CHECK]: { misspelled: string; suggestions: string[] }

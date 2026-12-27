@@ -1,4 +1,6 @@
 import type { SermonSave, SermonSourceFile } from "../../common/sermonFile"
+import type { SermonLayoutState } from "../../common/sermonLayouts"
+import type { AtemLinkConfig } from "../AtemLink"
 import type { Display } from "electron"
 import type { ExifData } from "exif"
 import type { Stats } from "fs"
@@ -99,6 +101,8 @@ export enum Main {
     SAVE_IMAGE = "SAVE_IMAGE",
     OPEN_SERMON_SOURCE = "OPEN_SERMON_SOURCE",
     SAVE_SERMON = "SAVE_SERMON",
+    ATEM_LINK = "ATEM_LINK",
+    ATEM_LAYOUT = "ATEM_LAYOUT",
     PDF_TO_IMAGE = "PDF_TO_IMAGE",
     READ_EXIF = "READ_EXIF",
     MEDIA_CODEC = "MEDIA_CODEC",
@@ -248,6 +252,8 @@ export interface MainSendPayloads {
     [Main.GET_THUMBNAIL]: { input: string; size: number }
     [Main.OPEN_SERMON_SOURCE]: { path: string }
     [Main.SAVE_SERMON]: SermonSave
+    [Main.ATEM_LINK]: AtemLinkConfig
+    [Main.ATEM_LAYOUT]: SermonLayoutState
     [Main.SAVE_IMAGE]: { id?: string; path?: string; base64?: string; buffer?: ArrayBuffer; filePath?: string[]; format?: "png" | "jpg"; openFolder?: boolean }
     [Main.PDF_TO_IMAGE]: { filePath: string }
     [Main.READ_EXIF]: { id: string }

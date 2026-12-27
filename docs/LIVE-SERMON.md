@@ -30,6 +30,15 @@ For the person at the switcher, on a computer, tablet or phone on the same netwo
 - The camera pictures are samples, not live.
 - It asks for a password. FreeShow makes one by itself: see Settings, Connection, ControlShow, where it can be changed. After five wrong tries that device waits half a minute. Pictures of the output are only sent to devices that have given the password.
 
+## ATEM
+Settings, Connection, **ATEM cameras for Live Sermon**: the address of the ATEM, the input of each camera, and a switch. It stays on after a restart, and shows **Connected** or **Not connected**. Not tried on a real ATEM yet: try it outside a service, with SuperSource on Preview.
+
+- In the ATEM, the SuperSource background is the input with this output of FreeShow, and the output is set to **Animated with cameras**.
+- The camera box goes to the shot of the slide. Boxes 2 and 3 are used, 1 and 4 are off meanwhile. Program, keys and macros are never changed.
+- The boxes go back to how they were when it is turned off, with **Normal slides** or **Animated**, and when FreeShow is closed.
+- It runs as a process of its own, so a problem with the ATEM never stops the slides. When the ATEM comes back, the right boxes are sent again.
+- Do not move the boxes with another program (SuperSource Manager, the separate ATEM link) at the same time, and turn it on in one FreeShow only.
+
 ## Control from outside
 REST (port 5506) and WebSocket (5505), when the API is on in Settings, Connection:
 
@@ -42,7 +51,6 @@ REST (port 5506) and WebSocket (5505), when the API is on in Settings, Connectio
 
 Example: `curl -d '{"action":"sermon_layout","layout":"wide"}' -H 'Content-Type: application/json' http://127.0.0.1:5506`
 
-FreeShow does not talk to the switcher itself. A separate program reads `get_sermon_layout` and moves the camera, so a problem with the switcher never stops the slides.
 
 ## Make a file
 The design skill makes an animation for each point from the finished PPT and the PSD of the week, and gives a `.sermon` file. The designer looks through it: Import, the **+** next to Live Sermon.

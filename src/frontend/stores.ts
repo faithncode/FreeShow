@@ -1,6 +1,7 @@
 // ----- FreeShow -----
 // Here are all the global app variables
 
+import type { AtemStatus } from "../types/AtemLink"
 import type { Bible } from "json-bible/lib/Bible"
 import type { ICommonTagsResult } from "music-metadata"
 import { type Writable, writable } from "svelte/store"
@@ -440,6 +441,7 @@ export const serverData: Writable<{ [key: string]: ServerData }> = writable({}) 
 export const maxConnections: Writable<number> = writable(10) // 10
 export const contentProviderData: Writable<{ [key in ContentProviderId]?: any }> = writable({}) // {}
 export const providerItemLinks: Writable<{ [key: string]: { showId: string; mode: "online" | "local" | "manual" } }> = writable({}) // {}
+export const atemStatus: Writable<AtemStatus> = writable({ state: "off", message: "" })
 export const obsData: Writable<{ enabled?: boolean; connected?: boolean; ip?: string; port?: number; password?: string }> = writable({}) // {}
 
 // CLOUD

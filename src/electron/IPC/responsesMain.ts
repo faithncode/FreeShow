@@ -1,3 +1,4 @@
+import { AtemLink } from "../atem/AtemLink"
 import * as Sentry from "@sentry/electron/main"
 import type { BrowserWindow, DesktopCapturerSource } from "electron"
 import { app, desktopCapturer, screen, shell, systemPreferences } from "electron"
@@ -134,6 +135,8 @@ export const mainResponses: MainResponses = {
     [Main.SAVE_IMAGE]: (data) => saveImage(data),
     [Main.OPEN_SERMON_SOURCE]: (data) => openSermonSource(data.path),
     [Main.SAVE_SERMON]: (data) => saveSermonFile(data),
+    [Main.ATEM_LINK]: (data) => AtemLink.set(data),
+    [Main.ATEM_LAYOUT]: (data) => AtemLink.setLayout(data),
     [Main.PDF_TO_IMAGE]: (data) => pdfToImage(data),
     [Main.READ_EXIF]: (data) => readExifData(data),
     [Main.MEDIA_CODEC]: (data) => getMediaCodec(data),
