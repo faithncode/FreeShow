@@ -1,17 +1,13 @@
 <script lang="ts">
-    import { io } from "socket.io-client"
+    import type { Socket } from "socket.io-client"
     import Icon from "../common/components/Icon.svelte"
 
-    let socket = io()
-
-    console.log(socket)
+    export let socket: Socket
 
     let outputId: string = ""
 
-    socket.on("connect", () => {
-        // id = socket.id
-        socket.emit("CONTROLLER", { channel: "GET_OUTPUT_ID" })
-    })
+    // shown after the password has been given
+    socket.emit("CONTROLLER", { channel: "GET_OUTPUT_ID" })
 
     let aspectRatio = 16 / 9
     let thumbnailBackground: string = ""

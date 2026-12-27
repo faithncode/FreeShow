@@ -1,7 +1,8 @@
 <!-- For the person at the switcher: the slide on the stream, and all camera shots -->
 
 <script lang="ts">
-    import { io } from "socket.io-client"
+    import { onDestroy } from "svelte"
+    import type { Socket } from "socket.io-client"
     import { isTextLayout, SERMON_LAYOUTS, type SermonLayout, type SermonLayoutId } from "../../common/sermonLayouts"
     import SermonPage from "../../frontend/components/output/layers/SermonPage.svelte"
     import type { SermonControl } from "../../types/SermonControl"
@@ -17,16 +18,14 @@
     const withText = ids.filter((id) => isTextLayout(id))
 
     let state: SermonControl | null = null
-    let connected = false
+    let connected = true
     let keep = false
 
-    const socket = io()
+    export let socket: Socket
     const send = (channel: string, data: any = null) => socket.emit("CONTROLLER", { channel, data })
-    socket.on("connect", () => {
-        connected = true
-        send("SERMON")
-    })
-    socket.on("disconnect", () => (connected = false))
+    const lost = () => (connected = false)
+    socket.on("disconnect", lost)
+    send("SERMON")
 
     // FILES
 
@@ -55,7 +54,18 @@
     let shown: { [id: string]: string | null } = {}
     let slideKey = ""
 
-    socket.on("CONTROLLER", (msg) => {
+    socket.on("CONTROLLER", receive)
+    onDestroy(() => {
+        socket.off("disconnect", lost)
+        socket.off("CONTROLLER", receive)
+    })
+
+    function receive(msg: any) {
+        // connected again, and the password has been given
+        if (msg.channel === "ACCESS" && msg.data === "ok") {
+            connected = true
+            return send("SERMON")
+        }
         if (msg.channel === "SERMON_FILE") return waiting[`${msg.data.showId}/${msg.data.name}`]?.(msg.data.url)
         if (msg.channel !== "SERMON") return
 
@@ -71,7 +81,7 @@
             slideKey = newSlide
             shown = {}
         }
-    })
+    }
 
     $: isCamera = state?.mode === "camera"
     $: slide = state?.slide || null

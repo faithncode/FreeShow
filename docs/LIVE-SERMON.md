@@ -25,7 +25,8 @@ For the person at the switcher, on a computer, tablet or phone on the same netwo
 - **Camera only** (keys 1 to 4): the slide goes away and the camera fills the screen. It stays until another shot is chosen, also when the operator goes on with the slides.
 - Other shots are for the slide that is shown. Tick **Keep my shot for the next slides** to keep one.
 - **Planned shot** (key 0) goes back to the plan. **Back to normal** shows the normal slides and overlay.
-- The camera pictures are samples, not live. There is no password: everyone on the network can open it.
+- The camera pictures are samples, not live.
+- It asks for a password. FreeShow makes one by itself: see Settings, Connection, ControlShow, where it can be changed. After five wrong tries everyone waits half a minute.
 
 ## Control from outside
 REST (port 5506) and WebSocket (5505), when the API is on in Settings, Connection:

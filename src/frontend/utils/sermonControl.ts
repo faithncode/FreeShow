@@ -5,8 +5,8 @@ import type { SermonControl } from "../../types/SermonControl"
 import { encodeFilePath } from "../components/helpers/media"
 import { _show } from "../components/helpers/shows"
 import { getLayoutChoice, getSermonOutputId, shownSermonLayouts } from "../components/output/layers/sermonState"
-import { outputs, showsCache } from "../stores"
-import { send } from "./request"
+import { outputs, serverData, showsCache } from "../stores"
+import { controllerGuard } from "./controllerAccess"
 
 // The camera page of the controller: the person at the switcher sees the slide with every shot, and chooses one
 
@@ -51,7 +51,8 @@ function changed() {
         const text = JSON.stringify(state)
         if (text === lastSent) return
         lastSent = text
-        send(CONTROLLER, ["SERMON"], state)
+        const password = get(serverData)?.controller?.password || ""
+        controllerGuard.list(password).forEach((id) => window.api.send(CONTROLLER, { id, channel: "SERMON", data: state }))
     }, 40)
 }
 

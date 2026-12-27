@@ -1,11 +1,8 @@
-import App from "./App.svelte"
-import Camera from "./Camera.svelte"
+import Gate from "./Gate.svelte"
 
-const isCamera = new URLSearchParams(location.search).has("camera")
-
-const app = new (isCamera ? Camera : App)({
+const app = new Gate({
     target: document.body,
-    props: {}
+    props: { camera: new URLSearchParams(location.search).has("camera") }
 })
 
 export default app

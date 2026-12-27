@@ -5,7 +5,8 @@ import { API_ACTIONS } from "../components/actions/api"
 import { checkWindowCapture } from "../components/helpers/output"
 import { connections, serverData, shows } from "../stores"
 import { isMainWindow } from "./common"
-import { receiveCONTROLLER } from "./controllerTalk"
+import { controllerGuard } from "./controllerAccess"
+import { getControllerPassword, receiveCONTROLLER } from "./controllerTalk"
 import { receiveREMOTE } from "./remoteTalk"
 import { receiveSTAGE } from "./stageTalk"
 
@@ -78,6 +79,12 @@ export async function sendData(id: Clients, msg: ClientMessage, check = false) {
             if (connectionId && !entered) return
             if (channel === "API" && !entered) return
         }
+    }
+
+    if (id === CONTROLLER && !["PASSWORD", "ACCESS"].includes(channel) && !controllerGuard.isIn(connectionId, getControllerPassword())) {
+        // the password is new or has been changed
+        if (connectionId) window.api.send(CONTROLLER, { id: connectionId, channel: "ACCESS", data: "needed" })
+        return
     }
 
     if (channel === "API") {

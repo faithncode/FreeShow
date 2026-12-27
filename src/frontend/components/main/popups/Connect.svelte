@@ -16,6 +16,7 @@
     import MaterialTextInput from "../../inputs/MaterialTextInput.svelte"
     import MaterialToggleSwitch from "../../inputs/MaterialToggleSwitch.svelte"
     import { startRemoteController, stopRemoteController } from "../../../utils/remoteController"
+    import { getControllerPassword } from "../../../utils/controllerTalk"
     import Tip from "../Tip.svelte"
 
     let id: keyof typeof defaultPorts = "stage"
@@ -41,6 +42,7 @@
         id = $popupData.id
         ip = $popupData.ip
         popupData.set({})
+        if (id === "controller") getControllerPassword()
     })
 
     const defaultPorts = {
@@ -148,6 +150,8 @@
 
     {#if id === "remote"}
         <MaterialTextInput label="remote.password" value={$serverData?.remote?.password || ""} on:change={(e) => updateData(e.detail || "", "password")} />
+    {:else if id === "controller"}
+        <MaterialTextInput label="remote.password" value={$serverData?.controller?.password || ""} on:change={(e) => updateData(e.detail || "", "password")} />
     {:else if id === "companion"}
         <MaterialTextInput label="remote.password" value={$serverData?.companion?.password || ""} on:change={(e) => updateData(e.detail || "", "password")} />
     {:else if id === "output_stream"}
@@ -207,6 +211,9 @@
 
         {#if id === "remote" && $serverData?.remote?.password}
             <p style="padding-top: 10px;font-size: 0.9em;"><T id="remote.password" />: <b>{$serverData.remote.password}</b></p>
+        {:else if id === "controller"}
+            <p style="padding-top: 10px;font-size: 0.9em;"><T id="remote.password" />: <b>{$serverData?.controller?.password || ""}</b></p>
+            <p style="padding-top: 10px;font-size: 0.9em;">Live Sermon cameras: <b>{url}/camera</b></p>
         {:else if id === "companion" && $serverData?.companion?.password}
             <p style="padding-top: 10px;font-size: 0.9em;"><T id="remote.password" />: <b>{$serverData.companion.password}</b></p>
         {:else if remoteController}

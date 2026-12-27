@@ -5,14 +5,31 @@ import { clearAll, clearSlide } from "../components/output/clear"
 import { setSermonLayout, setSermonMode } from "../components/output/layers/sermonState"
 import { outputs, paintCache, serverData } from "../stores"
 import { draw, drawSettings, drawTool } from "./../stores"
+import { controllerGuard, newPassword } from "./controllerAccess"
 import { getSermonControl, sendSermonFile, startSermonControl } from "./sermonControl"
 
 let justCleared: NodeJS.Timeout | null = null
+export function getControllerPassword(): string {
+    const password = (get(serverData)?.controller?.password || "").trim()
+    if (password) return password
+
+    // always one, as these pages change what is live
+    const made = newPassword()
+    serverData.update((a) => ({ ...a, controller: { ...(a.controller || {}), password: made } }))
+    return made
+}
+
 export const receiveCONTROLLER = {
+    PASSWORD: () => {
+        getControllerPassword()
+    },
+    ACCESS: ({ id, data }) => {
+        return { id, channel: "ACCESS", data: controllerGuard.enter(id, data, getControllerPassword()) }
+    },
     // LIVE SERMON
-    SERMON: () => {
+    SERMON: ({ id }) => {
         startSermonControl()
-        return { channel: "SERMON", data: getSermonControl() }
+        return { id, channel: "SERMON", data: getSermonControl() }
     },
     SERMON_FILE: ({ id, data }) => {
         sendSermonFile(data || {}, id)
