@@ -22,6 +22,7 @@ const icon = (id: keyof typeof ICONS, delay: number) =>
         .split("|")
         .map((d) => `<path pathLength="1" d="${d}"/>`)
         .join("")}</svg>`
+export const getIconSvg = (id: SermonIcon) => icon(id, 0)
 const badge = (id: SermonIcon, delay: number) => `<div class="ic pop" style="--i:${delay}">${icon(id, delay + 250)}</div>`
 
 class Words {

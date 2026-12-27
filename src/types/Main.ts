@@ -439,6 +439,7 @@ export type Popups =
     | "max_lines"
     | "transition"
     | "sermon_shot"
+    | "make_sermon"
     | "media_fit"
     | "metadata_display"
     | "import_scripture"

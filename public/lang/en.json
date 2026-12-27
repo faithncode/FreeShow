@@ -506,6 +506,7 @@
         "max_lines": "Set max lines",
         "transition": "Transition",
         "sermon_shot": "Camera shot",
+        "make_sermon": "Make Live Sermon file",
         "media_fit": "Change media fit",
         "metadata_display": "Metadata display",
         "delete_show": "Delete show",

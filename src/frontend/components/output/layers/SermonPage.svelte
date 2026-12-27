@@ -21,6 +21,7 @@
     // sample pictures of the cameras, never on a real output
     export let samples = false
     export let onFailed: (() => void) | null = null
+    export let onReady: (() => void) | null = null
     export let onShown: ((layout: SermonLayoutId | "art" | null) => void) | null = null
 
     const LOAD_LIMIT = 8000
@@ -76,6 +77,7 @@
             missing = notLoaded
             if (missing.size) console.error("Live Sermon pictures could not be loaded:", [...missing])
             ready = true
+            onReady?.()
         } catch (err) {
             if (destroyed || key !== sermonKey) return
             console.error("Live Sermon animations are off, the normal slides are shown:", err)
@@ -281,6 +283,8 @@
                 <div class="camera" style={place([box.left, box.top, box.width, box.height])}>
                     {#if (still || samples) && theme.cameras?.[camera.camera]}
                         <img src={src(theme.cameras[camera.camera])} style="width: {1920 * camera.scale}px;left: {-camera.from[0] * camera.scale}px;top: {-camera.from[1] * camera.scale}px;" alt="" />
+                    {:else if still || samples}
+                        <span>Camera {camera.camera}</span>
                     {/if}
                 </div>
             {/if}
@@ -361,6 +365,15 @@
         overflow: hidden;
         outline: 5px solid var(--accent);
         transition: all 0.73s cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    .camera span {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font-size: 44px;
+        color: #ffffff;
+        background: #20303f;
     }
     .corner.off {
         opacity: 0;

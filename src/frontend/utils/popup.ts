@@ -87,6 +87,7 @@ import TemplateStyleOverrides from "../components/main/popups/TemplateStyleOverr
 import Timecode from "../components/main/popups/Timecode.svelte"
 import TimelineSettings from "../components/main/popups/TimelineSettings.svelte"
 import Timer from "../components/main/popups/Timer.svelte"
+import MakeSermon from "../components/main/popups/MakeSermon.svelte"
 import SermonShot from "../components/main/popups/SermonShot.svelte"
 import Transition from "../components/main/popups/Transition.svelte"
 import Unsaved from "../components/main/popups/Unsaved.svelte"
@@ -135,6 +136,7 @@ export const popups: { [key in Popups]: ComponentType } = {
     max_lines: MaxLines,
     transition: Transition,
     sermon_shot: SermonShot,
+    make_sermon: MakeSermon,
     media_fit: MediaFit,
     metadata_display: MetadataDisplay,
     import_scripture: ImportScripture,

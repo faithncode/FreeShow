@@ -42,6 +42,15 @@ Example: `curl -d '{"action":"sermon_layout","layout":"wide"}' -H 'Content-Type:
 
 FreeShow does not talk to the switcher itself. A separate program reads `get_sermon_layout` and moves the camera, so a problem with the switcher never stops the slides.
 
+## Make a file
+For the designer: Import, the **+** next to Live Sermon.
+
+1. **Add** the finished PPT and the plain background (the picture without the subject). Reading takes about 15 seconds. The subject is cut out, and the colors come from the PPT.
+2. **Check**: every slide has a suggested animation and camera shot. Drag over words to highlight them, click where the second half starts, or choose another kind or shot. Enter means "this is right", the arrows move, Ctrl/Cmd+Z goes back.
+3. **Save** puts `Title YYYY-MM-DD.sermon` next to the PPT, never over another file.
+
+Wording is changed in the PPT: add it again, and all choices stay except for the changed slides. A `.sermon` file can be opened again the same way. Without the plain background there is no camera beside the text.
+
 ## Fallback
 The slides come from the normal Sermon PPT import and stay editable. The animation is drawn over them, so the normal slide is always ready under it.
 

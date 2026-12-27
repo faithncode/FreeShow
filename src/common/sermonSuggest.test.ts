@@ -65,6 +65,11 @@ describe("suggestSlides", () => {
         expect(suggestSlides([verse("Luke 2:30", "For my eyes")])[0].check).toBe(false)
     })
 
+    it("suggests a highlight only when it is a small part of the text", () => {
+        expect((suggestSlides([point("God is good. He has kept us through every storm of the past year.")])[0].animation as any).key[0]).toBe("God is good.")
+        expect((suggestSlides([point("Simeon’s age is not mentioned but he was an elderly man. Waiting for Him")])[0].animation as any).key[0]).toBe("")
+    })
+
     it("does not animate a slide with three or more text boxes", () => {
         expect(suggestSlides([point("a", "b", "c")])[0]).toMatchObject({ kind: "normal", check: true })
     })

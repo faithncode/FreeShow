@@ -56,7 +56,8 @@ function findNumber(text: string): string {
 // the first of more sentences is most often the point
 function firstSentence(text: SermonTexts): SermonTexts {
     const firsts = each(text, (a) => a.match(/^.+?[.!?…](?=\s)/)?.[0] || "")
-    return text.every((a, i) => !a || firsts[i]) ? firsts : NONE
+    // almost everything highlighted is nothing highlighted
+    return text.every((a, i) => !a || (firsts[i] && firsts[i].length < a.length * 0.6)) ? firsts : NONE
 }
 
 const ICON_WORDS: [SermonIcon, RegExp][] = [

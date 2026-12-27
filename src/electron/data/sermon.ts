@@ -111,7 +111,11 @@ export async function saveSermonFile({ folder, name, sermon, files }: SermonSave
     const { errors } = checkSermon(data, new Set(Object.keys(info)))
     if (errors.length) return { error: errors.join(" ") }
 
-    const safeName = name.replace(/[/\\\0:*?"<>|]/g, "").replace(/\s+/g, " ").trim() || "Sermon"
+    const safeName =
+        name
+            .replace(/[/\\\0:*?"<>|]/g, "")
+            .replace(/\s+/g, " ")
+            .trim() || "Sermon"
     let filePath = ""
     for (let version = 1; !filePath; version++) {
         const next = path.join(folder, `${safeName}${version > 1 ? ` v${version}` : ""}.${SERMON_EXTENSION}`)

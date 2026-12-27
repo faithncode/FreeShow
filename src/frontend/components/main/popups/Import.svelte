@@ -64,6 +64,8 @@
         { name: "PowerPoint", extensions: [], id: "powerpoint" }
     ]
 
+    const makeSermon = () => activePopup.set("make_sermon")
+
     const powerpoint_options = [
         { name: "Sermon PPT", description: "Microsoft PowerPoint – merges background & image slides into full-screen JPEGs. Best for church/sermon presentations.", icon: "powerpoint", click: pptSermon },
         { name: "info.slides", description: "Imperfect formatting.", icon: "txt", click: pptText },
@@ -321,6 +323,12 @@
                     <img style="height: 60px;width: 70px;" src="./import-logos/{format.icon ?? format.id}.webp" alt="{format.id}-logo" draggable={false} />
                     <p>{format.name}</p>
                 </MaterialButton>
+
+                {#if format.id === "sermon"}
+                    <MaterialButton variant="outlined" style="padding: 6px 12px;" on:click={makeSermon} title="popup.make_sermon">
+                        <Icon id="add" style="opacity: 0.6;" size={1.4} white />
+                    </MaterialButton>
+                {/if}
 
                 {#if format.id === "powerpoint"}
                     <MaterialButton
