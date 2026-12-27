@@ -1,0 +1,587 @@
+<!-- Live Sermon: draws the animation of a slide over its normal slide -->
+<!-- Nothing is shown until all pictures and the font are ready, or if anything fails. The normal slide is always under this. -->
+
+<script lang="ts">
+    import { onDestroy } from "svelte"
+    import { SERMON_BOXES, type SermonTheme } from "../../../../common/sermonFile"
+    import type { Show, Slide } from "../../../../types/Show"
+    import { encodeFilePath } from "../../helpers/media"
+    import { fitsInPlace, getSermonHtml, SERMON_FORMS } from "./sermonScene"
+
+    export let sermon: NonNullable<Show["sermon"]>
+    export let slide: Slide["sermon"] | undefined
+
+    const LOAD_LIMIT = 8000
+
+    let width = 0
+    let textElem: HTMLElement | undefined
+    let ready = false
+    let visible = false
+    let destroyed = false
+
+    $: theme = sermon.theme
+    $: boxes = theme.boxes || SERMON_BOXES
+    $: animation = slide?.animation
+    $: art = animation?.type === "art" ? animation : null
+    $: src = (name: string) => encodeFilePath(sermon.files[name]?.path || "")
+
+    // only load again when the sermon is different
+    $: sermonKey = JSON.stringify(sermon)
+    let fontName = ""
+    let fontFace: FontFace | null = null
+    $: load(sermonKey)
+
+    async function load(key: string) {
+        ready = false
+        visible = false
+        shownKey = ""
+        scenes = art ? [art.scene] : []
+
+        try {
+            const pictures = Object.keys(sermon.files).filter((name) => name !== theme.font)
+            const font = loadFont(theme)
+            await Promise.race([Promise.all([font, ...pictures.map(loadPicture)]), new Promise((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))])
+            if (destroyed || key !== sermonKey) return
+            ready = true
+        } catch (err) {
+            console.error("Live Sermon animations are off, the normal slides are shown:", err)
+        }
+    }
+
+    async function loadPicture(name: string) {
+        const image = new Image()
+        image.src = src(name)
+        await image.decode()
+    }
+
+    async function loadFont(theme: SermonTheme) {
+        const name = `sermon_${Math.random().toString(36).slice(2)}`
+        const data = await (await fetch(src(theme.font))).arrayBuffer()
+        const face = new FontFace(name, data)
+        await face.load()
+        if (destroyed) return
+        if (fontFace) document.fonts.delete(fontFace)
+        document.fonts.add(face)
+        fontFace = face
+        fontName = name
+    }
+
+    onDestroy(() => {
+        destroyed = true
+        if (fontFace) document.fonts.delete(fontFace)
+    })
+
+    // the scenes that have been shown, so they can fade
+    let scenes: string[] = []
+    $: if (art && !scenes.includes(art.scene)) scenes = [...scenes, art.scene]
+
+    let shownKey = ""
+    let lastPoint = 0
+    let sweep = 0
+    $: if (ready && textElem && width) show(slide)
+
+    function show(slide: Slide["sermon"] | undefined) {
+        const key = JSON.stringify(slide || null)
+        if (key === shownKey) return
+        const previous = shownKey ? JSON.parse(shownKey) : null
+        shownKey = key
+
+        try {
+            visible = !!slide?.animation && draw(slide, previous)
+        } catch (err) {
+            console.error("Live Sermon animation failed, the normal slide is shown:", err)
+            visible = false
+        }
+    }
+
+    function draw(slide: NonNullable<Slide["sermon"]>, previous: Slide["sermon"] | null): boolean {
+        const elem = textElem!
+        const animation = slide.animation!
+
+        if (animation.type === "art") {
+            lastPoint = 0
+            elem.innerHTML = ""
+            if (animation.sweep) sweep++
+            return true
+        }
+
+        // the cards stay, only the light moves
+        const before = previous?.animation
+        if (animation.type === "list" && before?.type === "list" && before.id === animation.id && elem.querySelector(".ls")) {
+            elem.querySelectorAll(".ls > .cd").forEach((card, i) => {
+                card.classList.toggle("g", i === animation.at)
+                card.classList.toggle("q", i !== animation.at)
+            })
+            return true
+        }
+
+        for (let form = 0; form < SERMON_FORMS; form++) {
+            const html = getSermonHtml(slide, form, lastPoint)
+            if (html === null) continue
+
+            elem.classList.add("measure")
+            elem.innerHTML = html
+            const fits = fitsInPlace(elem)
+            elem.classList.remove("measure")
+            if (!fits) continue
+
+            lastPoint = animation.type === "timeline" ? animation.at : 0
+            return true
+        }
+
+        // no room at full size: the normal slide is better than small text
+        elem.innerHTML = ""
+        console.warn("Live Sermon: the text does not fit, the normal slide is shown")
+        return false
+    }
+
+    $: colors = Object.entries(theme.colors || {})
+        .map(([key, value]) => `--${key}:${value};`)
+        .join("")
+    const place = (box: number[]) => `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;${box[3] ? `height:${box[3]}px;` : ""}`
+</script>
+
+<div class="sermon" class:visible bind:clientWidth={width} data-sermon={visible ? animation?.type : "off"}>
+    {#if ready}
+        <div class="page" style="{colors}transform: scale({width / 1920});font-family: '{fontName}';">
+            <img class="full" src={src(theme.background)} alt="" />
+
+            {#if sweep}
+                {#key sweep}
+                    <div class="sweep"><i /><i /><i /></div>
+                {/key}
+            {/if}
+
+            {#each scenes as name (name)}
+                <img class="full scene" class:on={art?.scene === name} src={src(name)} alt="" />
+            {/each}
+
+            <img class="corner" class:off={!!art} style={place(boxes.subject)} src={src(theme.subject)} alt="" />
+            <img class="corner" class:off={!!art} style={place(boxes.title)} src={src(theme.title)} alt="" />
+
+            {#key shownKey}
+                {#each art?.art || [] as { file, x, y, w }, i}
+                    <img class="art" style="--i:{450 + i * 380};{place([x, y, w])}" src={src(file)} alt="" />
+                {/each}
+            {/key}
+
+            <div class="text" style={place(boxes.text)} bind:this={textElem} />
+        </div>
+    {/if}
+</div>
+
+<style>
+    .sermon {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+    }
+    .sermon.visible {
+        opacity: 1;
+    }
+
+    .page {
+        --ink: #261c16;
+        --soft: #5a4738;
+        --key: #a35c0c;
+        --mark: #e9b8668c;
+        --mute: #7a6655;
+        --card: #fffaf1d9;
+        --line: #e9c998;
+        --accent: #b06a16;
+        --on: #ffffff;
+        --cream: #fffaf1;
+
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 1920px;
+        height: 1080px;
+        transform-origin: 0 0;
+        overflow: hidden;
+        color: var(--ink);
+        text-align: start;
+        text-shadow: none;
+    }
+
+    .page img {
+        position: absolute;
+    }
+    .full {
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        object-fit: cover;
+    }
+    .scene {
+        opacity: 0;
+        transform: scale(1.07);
+        transform-origin: 86% 70%;
+        transition:
+            opacity 0.45s,
+            transform 0s 0.45s;
+    }
+    .scene.on {
+        opacity: 1;
+        transform: none;
+        transition:
+            opacity 0.8s 0.25s,
+            transform 7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s;
+    }
+    .corner {
+        transition: opacity 0.4s;
+    }
+    .corner.off {
+        opacity: 0;
+    }
+    .art {
+        clip-path: inset(-5% 100% -5% 0);
+        animation: sermon-wipe 1.3s cubic-bezier(0.65, 0, 0.2, 1) calc(var(--i) * 1ms) forwards;
+    }
+
+    .sweep {
+        position: absolute;
+        inset: 0;
+    }
+    .sweep i {
+        position: absolute;
+        left: -10%;
+        width: 120%;
+        height: 36%;
+        transform: translateX(-110%) skewX(-14deg);
+        animation: sweep 1.25s cubic-bezier(0.7, 0, 0.25, 1);
+    }
+    .sweep i:nth-child(1) {
+        top: -2%;
+        background: var(--line);
+    }
+    .sweep i:nth-child(2) {
+        top: 32%;
+        background: var(--key);
+        animation-delay: 0.09s;
+    }
+    .sweep i:nth-child(3) {
+        top: 66%;
+        background: var(--accent);
+        animation-delay: 0.18s;
+    }
+
+    .text {
+        position: absolute;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .text :global(p) {
+        margin: 0;
+        overflow: visible;
+        white-space: normal;
+        font-size: 64px;
+        line-height: 1.27;
+    }
+    .text :global(.e2) {
+        color: var(--soft);
+        margin-top: 16px;
+    }
+    .text :global(.big) {
+        font-size: 78px;
+        line-height: 1.25;
+    }
+    .text :global(.verse) {
+        font-size: 70px;
+        line-height: 1.3;
+    }
+    .text :global(.ref) {
+        align-self: flex-start;
+        font-size: 48px;
+        line-height: 1.2;
+        padding: 12px 38px 12px 30px;
+        margin-bottom: 26px;
+        border-radius: 0 34px 34px 0;
+        background: var(--accent);
+        color: var(--on);
+        clip-path: inset(0 100% 0 0);
+        animation: sermon-wipe 0.8s 0.2s forwards;
+    }
+    .text :global(.dim) {
+        color: var(--mute);
+    }
+
+    .text :global(.w) {
+        display: inline-block;
+        opacity: 0;
+        animation: sermon-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 1ms) forwards;
+    }
+    .text :global(.k) {
+        color: var(--key);
+        background: linear-gradient(var(--mark), var(--mark)) 0 90% / 0 0.24em no-repeat;
+        animation: sermon-mark 0.9s cubic-bezier(0.65, 0, 0.2, 1) calc(var(--i) * 1ms) forwards;
+    }
+    .text :global(.pop) {
+        animation: sermon-pop 0.7s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 1ms) both;
+    }
+    .text :global(.rise) {
+        animation: sermon-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 1ms) both;
+    }
+    .text :global(.op) {
+        animation: sermon-open 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 1ms) both;
+    }
+
+    /* cards */
+    .text :global(.cd) {
+        position: relative;
+        flex: none;
+        border-radius: 28px;
+        border: 3px solid var(--line);
+        background: var(--card);
+        padding: 26px 34px 30px;
+    }
+    .text :global(.cd.q p) {
+        color: var(--mute);
+    }
+    .text :global(.cd.g) {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on);
+    }
+    .text :global(.cd.g .e2) {
+        color: var(--on);
+    }
+    .text :global(.cd.ro) {
+        display: grid;
+        grid-template-columns: 116px minmax(0, 1fr);
+        gap: 30px;
+        align-items: center;
+    }
+    .text :global(.cd.co) {
+        padding-top: 58px;
+    }
+    .text :global(.cd.one) {
+        padding: 18px 28px 22px;
+    }
+    .text :global(.cd.one.ti) {
+        padding-top: 46px;
+    }
+    .text :global(.ic) {
+        position: relative;
+        width: 116px;
+        height: 116px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--on);
+        display: grid;
+        place-items: center;
+        font-size: 58px;
+    }
+    .text :global(.ic svg) {
+        width: 68px;
+    }
+    .text :global(.cd.q .ic) {
+        background: var(--line);
+        color: var(--mute);
+    }
+    .text :global(.cd.g .ic) {
+        background: var(--on);
+        color: var(--accent);
+    }
+    .text :global(.cd.co > .ic),
+    .text :global(.cd.one > .ic) {
+        position: absolute;
+        left: 30px;
+        top: -44px;
+        width: 88px;
+        height: 88px;
+        border: 5px solid var(--cream);
+    }
+    .text :global(.cd.co > .ic svg),
+    .text :global(.cd.one > .ic svg) {
+        width: 48px;
+    }
+    .text :global(svg) {
+        stroke: currentColor;
+        stroke-width: 3.6;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .text :global(svg path) {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: sermon-line 0.8s ease-out calc(var(--i) * 1ms) forwards;
+    }
+    .text :global(.ch) {
+        position: relative;
+        z-index: 2;
+        height: 34px;
+    }
+    .text :global(.co2 .ch) {
+        height: 66px;
+    }
+    .text :global(.ch span) {
+        position: absolute;
+        left: 50%;
+        top: -20px;
+        margin-left: -37px;
+        width: 74px;
+        height: 74px;
+        border-radius: 50%;
+        border: 4px solid var(--accent);
+        background: var(--on);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+    }
+    .text :global(.co2 .ch span) {
+        top: -14px;
+    }
+    .text :global(.ch svg) {
+        width: 40px;
+    }
+
+    /* list */
+    .text :global(.ls .cd) {
+        margin-bottom: 20px;
+        transform-origin: 0 50%;
+        transition:
+            background 0.8s,
+            border-color 0.8s,
+            color 0.8s,
+            scale 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .text :global(.ls .cd.q) {
+        scale: 0.965;
+    }
+    .text :global(.ls .cd:last-child) {
+        margin: 0;
+    }
+    .text :global(.ls .e2) {
+        margin-top: 2px;
+    }
+
+    /* timeline */
+    .text :global(.tl) {
+        position: relative;
+        flex: none;
+        height: 136px;
+        margin: 0 90px 26px 78px;
+    }
+    .text :global(.tl::before),
+    .text :global(.tl i) {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 64px;
+        width: 100%;
+        height: 8px;
+        background: var(--line);
+    }
+    .text :global(.tl i) {
+        background: var(--accent);
+        transform: scaleX(var(--b));
+        transform-origin: 0 50%;
+        animation: sermon-travel 1.2s cubic-bezier(0.65, 0, 0.2, 1) 0.35s both;
+    }
+    .text :global(.tl b) {
+        position: absolute;
+        top: 18px;
+        width: 120px;
+        height: 100px;
+        margin-left: -60px;
+        border-radius: 50px;
+        border: 5px solid var(--accent);
+        background: var(--cream);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        font-size: 48px;
+        font-weight: normal;
+    }
+    .text :global(.tl b.on) {
+        top: 0;
+        width: 176px;
+        height: 136px;
+        margin-left: -88px;
+        border-radius: 68px;
+        font-size: 70px;
+        background: var(--accent);
+        color: var(--on);
+        animation: sermon-arrive 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.05s both;
+    }
+
+    .text:global(.measure) :global(*) {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+    }
+
+    /* used by the elements made in sermonScene.ts as well */
+    @keyframes -global-sermon-wipe {
+        to {
+            clip-path: inset(-5% -2% -5% 0);
+        }
+    }
+    @keyframes -global-sermon-up {
+        from {
+            opacity: 0;
+            transform: translateY(0.5em);
+        }
+        to {
+            opacity: 1;
+            transform: none;
+        }
+    }
+    @keyframes -global-sermon-mark {
+        to {
+            background-size: 100% 0.24em;
+        }
+    }
+    @keyframes -global-sermon-pop {
+        from {
+            opacity: 0;
+            transform: scale(0.4);
+        }
+    }
+    @keyframes -global-sermon-rise {
+        from {
+            opacity: 0;
+            transform: translateY(50px);
+        }
+    }
+    @keyframes -global-sermon-open {
+        from {
+            clip-path: inset(0 100% 0 0 round 28px);
+        }
+        to {
+            clip-path: inset(0 0 0 0 round 28px);
+        }
+    }
+    @keyframes -global-sermon-line {
+        to {
+            stroke-dashoffset: 0;
+        }
+    }
+    @keyframes -global-sermon-travel {
+        from {
+            transform: scaleX(var(--f));
+        }
+    }
+    @keyframes -global-sermon-arrive {
+        from {
+            transform: scale(0.72);
+            background: var(--cream);
+            color: var(--accent);
+        }
+    }
+    @keyframes sweep {
+        45%,
+        55% {
+            transform: translateX(0) skewX(-14deg);
+        }
+        to {
+            transform: translateX(115%) skewX(-14deg);
+        }
+    }
+</style>

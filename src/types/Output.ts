@@ -38,6 +38,7 @@ export interface Output {
     taskbar?: boolean
     style?: string
     wholeStanza?: boolean // show all the slides of a stanza as one
+    sermonAnimations?: boolean // draw the animations of a Live Sermon over its normal slides
     show?: any
     out?: OutData
 }

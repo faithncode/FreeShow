@@ -14,7 +14,14 @@ import { compositeBackgroundOnly, compositeSlideImage } from "./powerpointCompos
 // item/line background, some text color incorrect
 // extract embedded videos/audio
 
-export function convertPowerpoint(files: any[]) {
+type ImportOptions = {
+    mergeNoTextSlides?: boolean
+    // the slide ids have the same order as the slides in the presentation
+    onShow?: (file: any, show: Show, slideIds: (string | undefined)[]) => void
+    onDone?: () => void
+}
+
+export function convertPowerpoint(files: any[], options: ImportOptions = {}) {
     activePopup.set("alert")
     alertMessage.set("popup.importing")
 
@@ -26,10 +33,11 @@ export function convertPowerpoint(files: any[]) {
     // When ON: pin the layout background to every text slide so it persists
     // across transitions (no flash), then composite image/title slides as a
     // full-screen JPEG overlay item on top of that persistent background.
-    const shouldMergeNoTextSlides = get(special).pptMergeNoTextSlides ?? false
+    const shouldMergeNoTextSlides = options.mergeNoTextSlides ?? get(special).pptMergeNoTextSlides ?? false
 
     setTimeout(async () => {
-        for (const { name, content } of files) {
+        for (const file of files) {
+            const { name, content } = file
             // console.log("PPT", content)
 
             let pkg: PowerPointPackage
@@ -53,6 +61,7 @@ export function convertPowerpoint(files: any[]) {
             let layouts: SlideData[] = []
             let firstSlideId = ""
             const showMedia: Show["media"] = {}
+            const slideIds: (string | undefined)[] = []
 
             // ── Phase 1: draw the background of each layout once ────────────────────
             // Render ONLY the background/decoration layers (bgImage + decoration shapes,
@@ -90,6 +99,7 @@ export function convertPowerpoint(files: any[]) {
                 if (!slide) continue
 
                 const id = uid()
+                slideIds[slideIdx] = id
                 const slideData: Slide = {
                     group: !firstSlideId ? "." : null,
                     color: null,
@@ -219,10 +229,12 @@ export function convertPowerpoint(files: any[]) {
             show.slides = slides
             show.layouts = { [layoutID]: { name: translateText("example.default"), notes: "", slides: layouts } }
 
+            options.onShow?.(file, show, slideIds)
             tempShows.push({ id: uid(), show })
         }
 
-        setTempShows(tempShows)
+        if (tempShows.length || !options.onDone) setTempShows(tempShows)
+        options.onDone?.()
     }, 10)
 }
 

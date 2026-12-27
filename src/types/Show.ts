@@ -1,3 +1,4 @@
+import type { SermonAnimation, SermonTexts, SermonTheme } from "../common/sermonFile"
 import type { AutosizeTypes } from "../frontend/components/edit/scripts/autosize"
 import type { Input } from "./Input"
 import type { Animation } from "./Output"
@@ -60,6 +61,7 @@ export interface Show {
     slides: { [key: ID]: Slide }
     layouts: { [key: ID]: Layout }
     media: { [key: ID]: Media }
+    sermon?: { theme: SermonTheme; files: { [name: string]: { path: string } } } // Live Sermon animations
     midi?: { [key: ID]: Action }
 }
 
@@ -106,6 +108,7 @@ export interface Slide {
     timeline?: Timeline
 
     customDynamicValues?: { [key: string]: string | [string, string][] } // used for scripture slides
+    sermon?: { text: SermonTexts; animation?: SermonAnimation; shot?: string } // Live Sermon animation, drawn over the normal slide
 }
 
 export interface Item {

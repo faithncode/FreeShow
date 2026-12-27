@@ -12,6 +12,7 @@ import { pptToShow } from "../output/ppt/pptToShow"
 import { asyncPool, doesPathExist, getDataFolderPath, getExtension, readFileAsync, readFileBufferAsync } from "../utils/files"
 import { detectFileType } from "./bibleDetecter"
 import { filePathHashCode } from "./thumbnails"
+import { readSermonFile } from "./sermon"
 import { decompressZip, decompressZipStream, isZip } from "./zip"
 
 type FileData = { content: Buffer | string | object; path?: string; name?: string; extension?: string }
@@ -42,6 +43,13 @@ const specialImports = {
             }
         }
 
+        return data
+    },
+    sermon: async (files: string[]) => {
+        sendToMain(ToMain.ALERT, "popup.importing")
+
+        const data: FileData[] = []
+        for (const filePath of files) data.push({ name: getFileName(filePath), content: await readSermonFile(filePath) })
         return data
     },
     pdf: (files: string[]) => files,

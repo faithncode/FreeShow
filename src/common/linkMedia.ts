@@ -2,7 +2,7 @@
 // A file is named by its place in the imports folder, which is the same on both ("PowerPoint/Deck/image1.png"),
 // while the full path differs (Windows and Mac). No file access here.
 
-export const IMPORT_FOLDERS = ["PowerPoint", "PDF"]
+export const IMPORT_FOLDERS = ["PowerPoint", "PDF", "Sermon"]
 
 export function getImportMediaName(mediaPath: unknown): string | null {
     if (typeof mediaPath !== "string" || mediaPath.startsWith("data:")) return null
@@ -28,6 +28,7 @@ function getPathFields(show: any): { object: any; key: "path" | "src" }[] {
 
     return [
         ...Object.values<any>(show?.media || {}).map((object) => ({ object, key: "path" as const })),
+        ...Object.values<any>(show?.sermon?.files || {}).map((object) => ({ object, key: "path" as const })),
         ...items.map((object: any) => ({ object, key: "src" as const })),
         ...(show?.settings?.customFonts || []).map((object: any) => ({ object, key: "path" as const }))
     ].filter(({ object }) => object)

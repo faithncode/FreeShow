@@ -148,6 +148,7 @@ export const dropActions = {
         if (drag.id === "media" || drag.id === "files") {
             const extraFiles: string[] = []
             const pptFiles: string[] = []
+            const sermonFiles: string[] = []
             const projectFiles: string[] = []
 
             data = data
@@ -164,6 +165,11 @@ export const dropActions = {
                     if (extension === "project") {
                         projectFiles.push(path)
                         return
+                    }
+
+                    if (extension === "sermon") {
+                        sermonFiles.push(path)
+                        return null
                     }
 
                     if (drag.id === "files" && !files[drop.id].includes(extension)) {
@@ -192,6 +198,7 @@ export const dropActions = {
             if (extraFiles.length) projectDropFolders(extraFiles, drop.index)
             // auto convert PPT to slides
             if (pptFiles.length) sendMain(Main.IMPORT_FILES, { id: "powerpoint", paths: pptFiles })
+            if (sermonFiles.length) sendMain(Main.IMPORT_FILES, { id: "sermon", paths: sermonFiles })
             // iport projects
             if (projectFiles.length) sendMain(Main.IMPORT_FILES, { id: "freeshow_project", paths: projectFiles })
         } else if (drag.id === "urls") {

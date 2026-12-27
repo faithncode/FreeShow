@@ -383,6 +383,7 @@
         {/if}
     </InputRow>
     <MaterialToggleSwitch label="stanza_text.main_whole" checked={!!currentOutput?.wholeStanza} defaultValue={false} on:change={(e) => updateOutput("wholeStanza", e.detail)} />
+    <MaterialToggleSwitch label="settings.sermon_animations" checked={!!currentOutput?.sermonAnimations} defaultValue={false} on:change={(e) => updateOutput("sermonAnimations", e.detail)} />
 {/if}
 
 <!-- WIP toggle fullscreen (Mac) ?? Only working one time for some reason -->

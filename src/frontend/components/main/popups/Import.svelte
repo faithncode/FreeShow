@@ -60,6 +60,7 @@
         { name: "Lessons.church", title: "ChurchApps\nhttps://lessons.church", extensions: ["json", "olp", "olf"], id: "lessons" },
         { name: "PDF", title: "Added to your project", extensions: ["pdf"], id: "pdf" },
         { name: "Sermon PPT", title: "Microsoft PowerPoint – merges background & image slides into full-screen JPEGs.", extensions: ["ppt", "pptx"], id: "sermon_ppt", icon: "powerpoint" },
+        { name: "Live Sermon", title: "One .sermon file with the normal slides and their animations.", extensions: ["sermon"], id: "sermon", icon: "powerpoint" },
         { name: "PowerPoint", extensions: [], id: "powerpoint" }
     ]
 
@@ -296,7 +297,7 @@
 
     <div style="display: flex;gap: 5px;">
         {#each media_formats as format}
-            <InputRow style="flex: 1;">
+            <InputRow style="flex: 1 1 calc((100% / 3) - 5px);">
                 <MaterialButton
                     variant="outlined"
                     title={format.title}

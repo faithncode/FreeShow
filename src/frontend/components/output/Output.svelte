@@ -5,6 +5,7 @@
     import { compositedOutputs } from "../drawer/live/streamLayer"
     import { mediaFill, mediaLayered } from "./layers/mediaLayers"
     import { uid } from "uid"
+    import { hasSameWords } from "../../../common/sermonFile"
     import { getStanzaIndexes, joinStanzaItems } from "../../../common/stanza"
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
@@ -26,6 +27,7 @@
     import Overlays from "./layers/Overlays.svelte"
     import PdfOutput from "./layers/PdfOutput.svelte"
     import SceneMedia from "./layers/SceneMedia.svelte"
+    import SermonLayer from "./layers/SermonLayer.svelte"
     import SlideContent from "./layers/SlideContent.svelte"
     import RepaintTick from "./RepaintTick.svelte"
     import Window from "./Window.svelte"
@@ -245,7 +247,10 @@
             if (stanzaIndexes && stanzaIndexes.length > 1) return getStanzaSlide(stanzaIndexes)
 
             let slideId: string = currentLayout[slide?.index]?.id || ""
-            return clone(_show(slide.id).slides([slideId]).get()[0] || {})
+            const newSlide = clone(_show(slide.id).slides([slideId]).get()[0] || {})
+            // an edited slide is shown as it is, without its animation
+            if (newSlide.sermon && !hasSameWords(newSlide.sermon, newSlide.items)) delete newSlide.sermon
+            return newSlide
         }
 
         function getStanzaSlide(indexes: number[]) {
@@ -412,6 +417,10 @@
     $: zoomActive = currentOutput.active || (mirror && !preview)
     $: drawZoom = $drawTool === "zoom" && zoomActive ? ($drawSettings.zoom?.size || 200) / 100 : 1
 
+    // LIVE SERMON
+    // drawn over the normal slide, which stays under it if anything is wrong with the animation
+    $: sermon = currentOutput?.sermonAnimations && layers.includes("slide") && !sceneHideLayers ? $showsCache[actualSlide?.id || ""]?.sermon : undefined
+
     // CLEARING
     $: if (slide !== undefined || currentStyle || layers || sceneHideLayers !== undefined) updateSlide()
     let actualSlide: OutSlide | null = null
@@ -502,6 +511,10 @@
 
         <!-- metadata -->
         <Overlay overlay={{ items: currentMetadataItems }} isClearing={isMetadataClearing || isSlideClearing} {outputId} transition={actualTextTransition} styleIdOverride={styleIdOverride || sceneStyleId} />
+    {/if}
+
+    {#if sermon && actualSlide}
+        <SermonLayer {sermon} slide={actualCurrentSlide?.sermon} />
     {/if}
 
     <!-- effects -->
