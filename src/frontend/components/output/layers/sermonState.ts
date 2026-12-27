@@ -1,5 +1,5 @@
 import { get, writable } from "svelte/store"
-import { getLayoutState, isSermonLayout, SERMON_LAYOUTS, SERMON_MODES, type SermonLayoutChoice, type SermonLayoutState, type SermonMode } from "../../../../common/sermonLayouts"
+import { getLayoutState, getSermonLayout, isSermonLayout, SERMON_LAYOUTS, SERMON_MODES, type SermonLayoutChoice, type SermonLayoutState, type SermonMode } from "../../../../common/sermonLayouts"
 import type { Output, OutSlide } from "../../../../types/Output"
 import { outputs } from "../../../stores"
 
@@ -16,7 +16,7 @@ const getSlideKey = (slide: OutSlide | null | undefined) => (slide ? `${slide.id
 
 export function getLayoutChoice(output: Output | undefined, slide: OutSlide | null | undefined): SermonLayoutChoice {
     if (output?.sermonMode !== "camera") return "text"
-    return output.sermonLayout && output.sermonLayout.slide === getSlideKey(slide) ? output.sermonLayout.layout : "auto"
+    return output.sermonLayout && ["*", getSlideKey(slide)].includes(output.sermonLayout.slide) ? output.sermonLayout.layout : "auto"
 }
 
 export function setSermonMode({ mode, outputId }: { mode?: SermonMode; outputId?: string }) {
@@ -32,8 +32,9 @@ export function setSermonMode({ mode, outputId }: { mode?: SermonMode; outputId?
     return { mode, outputs: ids }
 }
 
-// only for the slide that is shown now, the next slide has its own layout
-export function setSermonLayout({ layout, outputId }: { layout?: string; outputId?: string }) {
+// for the slide that is shown now, the next slide has its own layout
+// a camera without the slide stays until something else is chosen, so the operator can go on with the slides
+export function setSermonLayout({ layout, hold, outputId }: { layout?: string; hold?: boolean; outputId?: string }) {
     if (layout !== "auto" && !isSermonLayout(layout)) return { error: "Unknown layout", layouts: getSermonLayouts() }
     const ids = getOutputIds(outputId).filter((id) => get(outputs)[id].sermonMode === "camera")
     if (!ids.length) return { error: "No output has Live Sermon with cameras" }
@@ -43,16 +44,20 @@ export function setSermonLayout({ layout, outputId }: { layout?: string; outputI
     outputs.update((a) => {
         ids.forEach((id) => {
             if (layout === "auto") delete a[id].sermonLayout
-            else a[id].sermonLayout = { layout, slide: getSlideKey(a[id].out?.slide) }
+            else a[id].sermonLayout = { layout, slide: (hold ?? getSermonLayout(layout).plain) ? "*" : getSlideKey(a[id].out?.slide) }
         })
         return a
     })
     return { layout, outputs: ids }
 }
 
-export function getSermonLayoutState({ outputId }: { outputId?: string } = {}): SermonLayoutState {
+export function getSermonOutputId(outputId?: string) {
     const ids = getOutputIds(outputId)
-    const id = ids.find((id) => get(outputs)[id].sermonMode === "camera") || ids[0]
+    return ids.find((id) => get(outputs)[id].sermonMode === "camera") || ids[0] || ""
+}
+
+export function getSermonLayoutState({ outputId }: { outputId?: string } = {}): SermonLayoutState {
+    const id = getSermonOutputId(outputId)
     const mode = get(outputs)[id]?.sermonMode || "normal"
     // without cameras the switcher keeps its own layout
     return getLayoutState(mode, (mode === "camera" && get(shownSermonLayouts)[id]) || null)

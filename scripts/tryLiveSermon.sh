@@ -10,4 +10,12 @@ if [ ! -f "$TEST/store/settings.json" ]; then
     echo '{}' > "$TEST/store/settings_synced.json"
 fi
 
+# the camera page
+node -e '
+const fs = require("fs"), file = process.argv[1], a = JSON.parse(fs.readFileSync(file, "utf8"))
+a.ports = { ...a.ports, controller: 5612 }
+a.disabledServers = { ...a.disabledServers, controller: false }
+fs.writeFileSync(file, JSON.stringify(a))' "$TEST/store/settings.json"
+echo "Camera page: http://localhost:5612/camera"
+
 FS_MOCK_STORE_PATH="$TEST/store" NODE_ENV=production exec node_modules/.bin/electron . --user-data-dir="$TEST/app"

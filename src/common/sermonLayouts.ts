@@ -9,10 +9,12 @@ export type SermonCamera = {
     top: number
 }
 type Box = [number, number, number]
-export type SermonLayout = { name: string; camera?: SermonCamera; text?: [number, number, number, number]; title?: Box; subject?: Box }
+// plain: only the camera, the slide goes away
+export type SermonLayout = { name: string; plain?: boolean; camera?: SermonCamera; text?: [number, number, number, number]; title?: Box; subject?: Box }
 
 const under = { title: [75, 858, 800] as Box, subject: [1520, 822, 360] as Box }
 const right = { text: [34, 59, 1347, 965] as [number, number, number, number], title: [1420, 646, 460] as Box, subject: [1431, 735, 483] as Box }
+const only = (camera: number): SermonLayout => ({ name: `Camera ${camera} only`, plain: true, camera: { camera, from: [0, 0, 1920, 1080], scale: 1, left: 0, top: 0 } })
 
 // "text" has no camera and uses the places in the sermon file
 export const SERMON_LAYOUTS = {
@@ -25,6 +27,10 @@ export const SERMON_LAYOUTS = {
     line: { name: "Both speakers and one line", camera: { camera: 4, from: [0, 0, 1920, 1080], scale: 0.72, left: 75, top: 30 }, text: [75, 828, 1770, 230], title: [1492, 700, 390], subject: [1497, 415, 390] },
     full: { name: "Speaker", camera: { camera: 1, from: [0, 0, 1920, 815], scale: 1, left: 0, top: 0 }, ...under },
     stage: { name: "Both on stage", camera: { camera: 3, from: [0, 60, 1920, 875], scale: 1, left: 0, top: 0 }, ...under },
+    cam1: only(1),
+    cam2: only(2),
+    cam3: only(3),
+    cam4: only(4),
     wide: { name: "Whole church", camera: { camera: 2, from: [0, 90, 1920, 905], scale: 1, left: 0, top: 0 }, ...under }
 } satisfies { [id: string]: SermonLayout }
 

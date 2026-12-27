@@ -2,11 +2,27 @@ import { get } from "svelte/store"
 import { getFirstActiveOutput, getFirstOutput, getOutputResolution } from "../components/helpers/output"
 import { OutputHelper } from "../components/helpers/OutputHelper"
 import { clearAll, clearSlide } from "../components/output/clear"
+import { setSermonLayout, setSermonMode } from "../components/output/layers/sermonState"
 import { outputs, paintCache, serverData } from "../stores"
 import { draw, drawSettings, drawTool } from "./../stores"
+import { getSermonControl, sendSermonFile, startSermonControl } from "./sermonControl"
 
 let justCleared: NodeJS.Timeout | null = null
 export const receiveCONTROLLER = {
+    // LIVE SERMON
+    SERMON: () => {
+        startSermonControl()
+        return { channel: "SERMON", data: getSermonControl() }
+    },
+    SERMON_FILE: ({ id, data }) => {
+        sendSermonFile(data || {}, id)
+    },
+    SERMON_LAYOUT: ({ data }) => {
+        setSermonLayout({ layout: data?.layout, hold: data?.hold })
+    },
+    SERMON_MODE: ({ data }) => {
+        setSermonMode({ mode: data?.mode })
+    },
     ACTION: ({ data }) => {
         const actions = {
             next: () => OutputHelper.advanceOutputs("next"),

@@ -18,13 +18,22 @@ One `.sermon` file holds the sermon presentation (the real PPTX) and the animati
 ## Camera shots
 Every slide has a planned shot. Right-click a slide, **Camera shot**, to see all shots with that slide in them, and choose another. A shot without room for the text at full size cannot be chosen.
 
+## Camera page for the switcher
+For the person at the switcher, on a computer, tablet or phone on the same network. Turn on **Controller** in Settings, Connection, and open `http://<address of this computer>:5512/camera`.
+
+- It shows the slide that is on the stream, and that slide in every shot.
+- **Camera only** (keys 1 to 4): the slide goes away and the camera fills the screen. It stays until another shot is chosen, also when the operator goes on with the slides.
+- Other shots are for the slide that is shown. Tick **Keep my shot for the next slides** to keep one.
+- **Planned shot** (key 0) goes back to the plan. **Back to normal** shows the normal slides and overlay.
+- The camera pictures are samples, not live. There is no password: everyone on the network can open it.
+
 ## Control from outside
 REST (port 5506) and WebSocket (5505), when the API is on in Settings, Connection:
 
 | Action | Data | |
 |---|---|---|
 | `sermon_mode` | `mode`: `normal`, `animated` or `camera` | Changes the mode |
-| `sermon_layout` | `layout`: an id from `get_sermon_layouts`, or `auto` | Changes the shot of the slide that is shown. The next slide has its planned shot again |
+| `sermon_layout` | `layout`: an id from `get_sermon_layouts`, or `auto` | Changes the shot of the slide that is shown. The next slide has its planned shot again. `cam1` to `cam4` stay until changed, others do with `hold: true` |
 | `get_sermon_layout` | | The mode, the shot, and the camera box in pixels and in ATEM SuperSource numbers |
 | `get_sermon_layouts` | | All shots |
 

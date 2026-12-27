@@ -70,6 +70,9 @@ function createServerInstance(id: ServerName) {
         // app.get('/media/:token', handleMediaRequest);
     }
 
+    // Live Sermon camera page
+    if (id === "CONTROLLER") app.get("/camera", (_req, res: Response) => res.redirect("/?camera"))
+
     // The join import from 'path' is still needed for this part
     app.get("/", (_req, res: Response) => res.sendFile(join(__dirname, id.toLowerCase(), "index.html")))
     // The join import from 'path' is still needed for this part

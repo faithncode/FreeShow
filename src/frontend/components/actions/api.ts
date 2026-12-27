@@ -452,7 +452,7 @@ export const API_ACTIONS = {
 
     // LIVE SERMON
     sermon_mode: (data: { mode?: SermonMode; outputId?: string }) => setSermonMode(data),
-    sermon_layout: (data: { layout?: string; outputId?: string }) => setSermonLayout(data),
+    sermon_layout: (data: { layout?: string; hold?: boolean; outputId?: string }) => setSermonLayout(data),
     get_sermon_layout: (data: { outputId?: string }) => getSermonLayoutState(data),
     get_sermon_layouts: () => getSermonLayouts()
 }
