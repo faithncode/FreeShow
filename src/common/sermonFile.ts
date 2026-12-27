@@ -43,6 +43,16 @@ export type SermonFile = {
     slides: SermonSlide[]
 }
 
+// a list shows the words of all its slides, so none of them can be edited
+export function isSameSermon(show: any, slide: any): boolean {
+    if (!hasSameWords(slide.sermon, slide.items)) return false
+    const list = slide.sermon.animation
+    if (list?.type !== "list") return true
+
+    const others = Object.values<any>(show?.slides || {}).filter((a) => a?.sermon?.animation?.type === "list" && a.sermon.animation.id === list.id)
+    return others.every((a) => hasSameWords(a.sermon, a.items))
+}
+
 export type SermonCheck = { errors: string[]; warnings: string[]; animated: number; sermon: SermonFile | null }
 
 const PICTURE = /\.(jpe?g|png|webp)$/i
@@ -55,11 +65,11 @@ export function isSafeSermonName(name: unknown): name is string {
 
 const isPair = (value: unknown): value is SermonTexts => Array.isArray(value) && value.length === 2 && value.every((a) => typeof a === "string")
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
+const oneLine = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim()
 const plain = (text: string) => text.normalize("NFC").replace(/[\s\u200b-\u200d\ufeff]+/g, "")
 
 // false when the slide has been edited, so old words are never animated
 export function hasSameWords(slide: { text: SermonTexts; animation?: SermonAnimation }, items: any[] | undefined): boolean {
-    if (slide.animation?.type === "art") return true
     const words = plain((items || []).flatMap((item) => (item?.lines || []).flatMap((line: any) => (line?.text || []).map((a: any) => a?.value || ""))).join(""))
     return slide.text.every((text) => words.includes(plain(text))) && words.length === plain(slide.text.join("")).length
 }
@@ -154,12 +164,13 @@ function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => 
 
     if (animation.type === "compare") {
         if (!isPair(animation.first) || !isPair(animation.second)) return wrongWords
-        if (!slide.text.every((text, i) => animation.first[i].trim() && animation.second[i].trim() && plain(animation.first[i] + animation.second[i]) === plain(text))) return wrongWords
+        if (!slide.text.every((text, i) => animation.first[i].trim() && animation.second[i].trim() && oneLine(`${animation.first[i].trim()} ${animation.second[i].trim()}`) === oneLine(text))) return wrongWords
         return SERMON_ICONS.includes(animation.icon) ? "" : "the icon is unknown."
     }
 
     if (animation.type === "list") {
         if (typeof animation.id !== "string" || !Array.isArray(animation.items) || animation.items.length > 6 || !animation.items.every(isPair)) return "the list is not complete."
+        if (!Number.isInteger(animation.at)) return "the list is not complete."
         const item = animation.items[animation.at]
         return item && plain(item[0]) === plain(first) && plain(item[1]) === plain(second) ? "" : wrongWords
     }

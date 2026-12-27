@@ -38,10 +38,12 @@ The slides come from the normal Sermon PPT import and stay editable. The animati
 | What is wrong | What happens |
 |---|---|
 | The presentation in the file is missing or damaged | Nothing is imported, and a message says why |
-| The font or a shared animation picture is damaged | The slides are imported without animations |
+| The font, background, subject or small title picture is damaged | The slides are imported without animations |
 | One animation is wrong, or has other words than its slide | Only that slide is without animation |
 | A slide is edited in FreeShow | That slide is shown as the normal slide, with the new words |
-| A picture cannot be loaded, or loading takes over 8 seconds | The normal slides are shown |
+| A title picture cannot be loaded later | Only that slide is shown as the normal slide |
+| The font or a shared picture cannot be loaded, or loading takes over 8 seconds | The normal slides are shown, with a message. It is tried again 3 times |
+| One slide of a list is edited | All slides of that list are shown as normal slides |
 | The text does not fit at full size | That slide is shown as the normal slide |
 | Something looks wrong during a service | Choose **Normal slides** |
 

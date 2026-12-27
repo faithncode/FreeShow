@@ -1581,6 +1581,7 @@
         "enable_key_output": "Enable alpha key output",
         "always_on_top": "Always on top",
         "live_sermon": "Live Sermon",
+        "sermon_failed": "Live Sermon animations could not be loaded, the normal slides are shown",
         "sermon_normal": "Normal slides",
         "sermon_animated": "Animated",
         "sermon_camera": "Animated with cameras",

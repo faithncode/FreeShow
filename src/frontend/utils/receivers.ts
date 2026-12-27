@@ -1,3 +1,4 @@
+import { shownSermonLayouts } from "../components/output/layers/sermonState"
 import { get } from "svelte/store"
 import { CLOUD, CONTROLLER, NDI, OMT, OUTPUT, OUTPUT_STREAM, REMOTE, STAGE } from "../../types/Channels"
 import type { ClientMessage } from "../../types/Socket"
@@ -130,6 +131,7 @@ const receiveOUTPUTasMAIN: any = {
             return a
         })
     },
+    SERMON_SHOWN_MAIN: ({ id, layout }) => shownSermonLayouts.update((a) => ({ ...a, [id]: layout })),
     ACTION_MAIN: (a: { id: string }) => runAction(get(actions)[a.id], { source: "remote" }),
     MOVE: (data) => {
         outputs.update((a) => {

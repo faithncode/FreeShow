@@ -5,7 +5,7 @@
     import { compositedOutputs } from "../drawer/live/streamLayer"
     import { mediaFill, mediaLayered } from "./layers/mediaLayers"
     import { uid } from "uid"
-    import { hasSameWords } from "../../../common/sermonFile"
+    import { isSameSermon } from "../../../common/sermonFile"
     import { getStanzaIndexes, joinStanzaItems } from "../../../common/stanza"
     import type { OutData } from "../../../types/Output"
     import type { Styles } from "../../../types/Settings"
@@ -250,7 +250,7 @@
             let slideId: string = currentLayout[slide?.index]?.id || ""
             const newSlide = clone(_show(slide.id).slides([slideId]).get()[0] || {})
             // an edited slide is shown as it is, without its animation
-            if (newSlide.sermon && !hasSameWords(newSlide.sermon, newSlide.items)) delete newSlide.sermon
+            if (newSlide.sermon && !isSameSermon($showsCache[slide.id], newSlide)) delete newSlide.sermon
             return newSlide
         }
 
@@ -422,6 +422,8 @@
     // drawn over the normal slide, which stays under it if anything is wrong with the animation
     $: sermon = currentOutput?.sermonMode && currentOutput.sermonMode !== "normal" && layers.includes("slide") && !sceneHideLayers ? $showsCache[actualSlide?.id || ""]?.sermon : undefined
 
+    $: sermonFade = Math.max(...[transitions.media, actualTextTransition].map((a) => (a?.type === "none" ? 0 : (a?.duration ?? 500))))
+
     // CLEARING
     $: if (slide !== undefined || currentStyle || layers || sceneHideLayers !== undefined) updateSlide()
     let actualSlide: OutSlide | null = null
@@ -515,7 +517,7 @@
     {/if}
 
     {#if sermon && actualSlide}
-        <SermonLayer {sermon} slide={actualCurrentSlide?.sermon} choice={getLayoutChoice(currentOutput, actualSlide)} {outputId} />
+        <SermonLayer {sermon} slide={actualCurrentSlide?.sermon} choice={getLayoutChoice(currentOutput, actualSlide)} {outputId} report={$currentWindow === "output" && !mirror && !preview} fadeDuration={sermonFade} />
     {/if}
 
     <!-- effects -->

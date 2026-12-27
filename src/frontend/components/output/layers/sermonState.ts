@@ -3,7 +3,7 @@ import { getLayoutState, isSermonLayout, SERMON_LAYOUTS, SERMON_MODES, type Serm
 import type { Output, OutSlide } from "../../../../types/Output"
 import { outputs } from "../../../stores"
 
-// what each output shows, from its preview in the main window
+// what each output really shows, told by the output windows
 export const shownSermonLayouts = writable<{ [outputId: string]: SermonLayoutState["layout"] }>({})
 
 // the outputs where Live Sermon has been set
@@ -21,7 +21,8 @@ export function getLayoutChoice(output: Output | undefined, slide: OutSlide | nu
 
 export function setSermonMode({ mode, outputId }: { mode?: SermonMode; outputId?: string }) {
     if (!mode || !SERMON_MODES.includes(mode)) return { error: "Unknown mode", modes: SERMON_MODES }
-    const ids = outputId && get(outputs)[outputId] ? [outputId] : getOutputIds()
+    if (outputId && !get(outputs)[outputId]) return { error: "Unknown output" }
+    const ids = outputId ? [outputId] : getOutputIds()
     if (!ids.length) return { error: "Set Live Sermon for an output in Settings, Outputs first" }
 
     outputs.update((a) => {
@@ -36,6 +37,8 @@ export function setSermonLayout({ layout, outputId }: { layout?: string; outputI
     if (layout !== "auto" && !isSermonLayout(layout)) return { error: "Unknown layout", layouts: getSermonLayouts() }
     const ids = getOutputIds(outputId).filter((id) => get(outputs)[id].sermonMode === "camera")
     if (!ids.length) return { error: "No output has Live Sermon with cameras" }
+
+    if (layout !== "auto" && !ids.some((id) => get(outputs)[id].out?.slide)) return { error: "No slide is shown" }
 
     outputs.update((a) => {
         ids.forEach((id) => {

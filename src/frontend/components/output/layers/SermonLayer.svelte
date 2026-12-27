@@ -3,25 +3,35 @@
 
 <script lang="ts">
     import { onDestroy } from "svelte"
+    import { fade } from "svelte/transition"
     import { SERMON_BOXES, type SermonAnimation, type SermonTheme } from "../../../../common/sermonFile"
     import { getCameraBox, getLayoutOrder, getSermonLayout, isTextLayout, type SermonCamera, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
     import type { Show, Slide } from "../../../../types/Show"
+    import { OUTPUT } from "../../../../types/Channels"
     import { currentWindow } from "../../../stores"
+    import { newToast } from "../../../utils/common"
+    import { send } from "../../../utils/request"
     import { encodeFilePath } from "../../helpers/media"
     import { fitsInPlace, getLineHtml, getSermonHtml, SERMON_FORMS } from "./sermonScene"
-    import { shownSermonLayouts } from "./sermonState"
+    import { getSermonFont } from "./sermonFonts"
 
     export let sermon: NonNullable<Show["sermon"]>
     export let slide: Slide["sermon"] | undefined
     export let choice: SermonLayoutChoice | undefined = undefined
     export let outputId = ""
+    // only the real output tells the main window what it shows, a preview can be hidden or closed at any time
+    export let report = false
+    // the same time as the slide under it, so that is not seen when both are cleared
+    export let fadeDuration = 0
     // for the previews of the layouts: no movement, and a sample picture of the camera
     export let still = false
     export let onShown: ((layout: SermonLayoutId | "art" | null) => void) | null = null
 
     const LOAD_LIMIT = 8000
+    const RETRIES = 3
 
     let width = 0
+    let height = 0
     let textElem: HTMLElement | undefined
     let ready = false
     let visible = false
@@ -39,10 +49,13 @@
     // only load again when the sermon is different
     $: sermonKey = JSON.stringify(sermon)
     let fontName = ""
-    let fontFace: FontFace | null = null
+    let missing = new Set<string>()
+    let retryTimeout: NodeJS.Timeout | null = null
     $: load(sermonKey)
 
-    async function load(key: string) {
+    async function load(key: string, attempt = 0) {
+        if (retryTimeout) clearTimeout(retryTimeout)
+        retryTimeout = null
         ready = false
         visible = false
         setShown()
@@ -51,13 +64,24 @@
         scenes = []
 
         try {
-            const pictures = Object.keys(sermon.files).filter((name) => name !== theme.font && !Object.values(theme.cameras || {}).includes(name))
-            const font = loadFont(theme)
-            await Promise.race([Promise.all([font, ...pictures.map(loadPicture)]), new Promise((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))])
+            // all slides need these, the title pictures are only needed by their own slide
+            const shared = [theme.background, theme.subject, theme.title]
+            const others = Object.keys(sermon.files).filter((name) => ![theme.font, ...shared, ...Object.values(theme.cameras || {})].includes(name))
+            const notLoaded = new Set<string>()
+            const font = getSermonFont(src(theme.font))
+            const loading = Promise.all([font, ...shared.map(loadPicture), ...others.map((name) => loadPicture(name).catch(() => notLoaded.add(name)))])
+            await Promise.race([loading, new Promise((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))])
             if (destroyed || key !== sermonKey) return
+
+            fontName = await font
+            missing = notLoaded
+            if (missing.size) console.error("Live Sermon pictures could not be loaded:", [...missing])
             ready = true
         } catch (err) {
+            if (destroyed || key !== sermonKey) return
             console.error("Live Sermon animations are off, the normal slides are shown:", err)
+            if (attempt === 0 && outputId && $currentWindow === null) newToast("settings.sermon_failed")
+            if (attempt < RETRIES) retryTimeout = setTimeout(() => load(key, attempt + 1), 3000)
         }
     }
 
@@ -67,26 +91,15 @@
         await image.decode()
     }
 
-    async function loadFont(theme: SermonTheme) {
-        const name = `sermon_${Math.random().toString(36).slice(2)}`
-        const data = await (await fetch(src(theme.font))).arrayBuffer()
-        const face = new FontFace(name, data)
-        await face.load()
-        if (destroyed) return
-        if (fontFace) document.fonts.delete(fontFace)
-        document.fonts.add(face)
-        fontFace = face
-        fontName = name
-    }
-
-    // the main window knows what is on the outputs from the previews
     let shown: SermonLayoutId | "art" | null = null
+    $: if (report) sendShown()
+    const sendShown = () => send(OUTPUT, ["SERMON_SHOWN_MAIN"], { id: outputId, layout: shown })
     function setShown() {
         const layout = visible ? (art ? "art" : layoutId) : null
         if (layout === shown) return
         shown = layout
         onShown?.(shown)
-        if (outputId && $currentWindow === null) shownSermonLayouts.update((a) => ({ ...a, [outputId]: shown }))
+        if (report) sendShown()
     }
 
     function getBoxes(id: SermonLayoutId, { boxes }: SermonTheme) {
@@ -99,12 +112,11 @@
         destroyed = true
         visible = false
         setShown()
-        if (fontFace) document.fonts.delete(fontFace)
+        if (retryTimeout) clearTimeout(retryTimeout)
     })
 
     // the scenes that have been shown, so they can fade
     let scenes: string[] = []
-    $: if (art && !scenes.includes(art.scene)) scenes = [...scenes, art.scene]
 
     let shownKey = ""
     let lastPoint = 0
@@ -144,6 +156,8 @@
             elem.innerHTML = ""
             // a full camera can be chosen for a title slide as well
             art = isTextLayout(order[0]) ? animation : null
+            if (art && [art.scene, ...art.art.map((a) => a.file)].some((name) => missing.has(name))) return false
+            if (art && !scenes.includes(art.scene)) scenes = [...scenes, art.scene]
             useLayout(art ? "text" : order[0])
             if (art) camera = undefined
             if (art?.sweep && !still) sweep++
@@ -212,9 +226,9 @@
     const place = (box: number[]) => `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;${box[3] ? `height:${box[3]}px;` : ""}`
 </script>
 
-<div class="sermon" class:visible class:still bind:clientWidth={width} data-sermon={visible ? animation?.type : "off"}>
+<div class="sermon" class:visible class:still bind:clientWidth={width} bind:clientHeight={height} out:fade={{ duration: fadeDuration }} data-sermon={visible ? animation?.type : "off"}>
     {#if ready}
-        <div class="page" style="{colors}transform: scale({width / 1920});font-family: '{fontName}';">
+        <div class="page" style="{colors}transform: translate(-50%, -50%) scale({Math.min(width / 1920, height / 1080)});font-family: '{fontName}';">
             <img class="full" src={src(theme.background)} alt="" />
 
             {#if sweep}
@@ -256,6 +270,7 @@
         position: absolute;
         inset: 0;
         overflow: hidden;
+        background: black;
         opacity: 0;
         transition: opacity 0.2s;
         pointer-events: none;
@@ -277,11 +292,10 @@
         --cream: #fffaf1;
 
         position: absolute;
-        left: 0;
-        top: 0;
+        left: 50%;
+        top: 50%;
         width: 1920px;
         height: 1080px;
-        transform-origin: 0 0;
         overflow: hidden;
         color: var(--ink);
         text-align: start;
@@ -542,11 +556,7 @@
         transition:
             background 0.8s,
             border-color 0.8s,
-            color 0.8s,
-            scale 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .text :global(.ls .cd.q) {
-        scale: 0.965;
+            color 0.8s;
     }
     .text :global(.ls .cd:last-child) {
         margin: 0;

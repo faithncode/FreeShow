@@ -37,20 +37,24 @@ class Words {
     }
 
     mark(text: string, key: string, big = false) {
-        const start = text.indexOf(key)
+        let start = text.indexOf(key)
         if (start < 0) return this.write(text)
+        let end = start + key.length
+        // always whole words, so no space gets into a word
+        while (start > 0 && !/\s/.test(text[start - 1])) start--
+        while (end < text.length && !/\s/.test(text[end])) end++
         const before = this.write(text.slice(0, start))
-        const marked = `<span class="k${big ? " big" : ""}" style="--i:${this.time + 300}">${this.write(key)}</span>`
-        return [before, marked, this.write(text.slice(start + key.length))].filter(Boolean).join(" ")
+        const marked = `<span class="k${big ? " big" : ""}" style="--i:${this.time + 300}">${this.write(text.slice(start, end))}</span>`
+        return [before, marked, this.write(text.slice(end))].filter(Boolean).join(" ")
     }
 }
 
 const pair = ([first, second]: SermonTexts, big = "") => `<div><p${big}>${first}</p><p class="e2">${second}</p></div>`
 
 // both languages as plain lines, under a large camera
-export function getLineHtml({ text }: SermonData): string {
+export function getLineHtml({ text, animation }: SermonData): string {
     const words = new Words()
-    return `<p class="key">${words.write(text[0])}</p><p>${words.write(text[1])}</p>`
+    return `<p class="key">${words.write(text[0])}</p><p${animation?.type === "verse" ? ' class="verse"' : ""}>${words.write(text[1])}</p>`
 }
 
 // null when there is no such form

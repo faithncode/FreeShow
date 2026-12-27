@@ -34,7 +34,11 @@
             _show(showId).slides([slideId]).set({ key: "sermon", value: data })
         })
         // show it at once if the slide is on an output
-        refreshOut()
+        const liveIds = Object.keys($outputs).filter((id) => {
+            const live = $outputs[id].sermonMode ? $outputs[id].out?.slide : null
+            return live?.id === showId && slideIds.includes(ref[live.index ?? -1]?.id)
+        })
+        if (liveIds.length) refreshOut(liveIds)
         activePopup.set(null)
     }
 
@@ -60,7 +64,7 @@
         </button>
 
         {#each options as id}
-            {@const noRoom = !!shown[id] && shown[id] !== id}
+            {@const noRoom = id in shown && shown[id] !== null && shown[id] !== id}
             <button class="shot" class:active={slide.chosen === id} disabled={noRoom} on:click={() => choose(id)}>
                 <div class="preview"><SermonLayer {sermon} {slide} choice={id === "text" ? "text" : id} still onShown={(layout) => (shown = { ...shown, [id]: layout })} /></div>
                 <span>{SERMON_LAYOUTS[id].name}</span>

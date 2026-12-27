@@ -68,6 +68,9 @@ export async function exportProject(project: Project, projectId: string, savePat
                 getFile(path)
             })
 
+            // Live Sermon animations
+            Object.values<{ path: string }>(_show(showRef.id).get("sermon")?.files || {}).forEach(({ path }) => getFile(path))
+
             // get media from "Media" items
             const slides = shows[showRef.id]?.slides || {}
             Object.values(slides).forEach(({ items }) => {

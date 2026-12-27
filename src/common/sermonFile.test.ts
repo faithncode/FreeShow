@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkSermon, getSermonReport, hasSameWords, isSafeSermonName } from "./sermonFile"
+import { checkSermon, getSermonReport, hasSameWords, isSafeSermonName, isSameSermon } from "./sermonFile"
 import { getShowImportNames } from "./linkMedia"
 
 const theme = { background: "bg.jpg", subject: "heart.png", title: "title.png", font: "font.ttf" }
@@ -48,7 +48,7 @@ describe("checkSermon", () => {
     })
 
     it("turns off animations that are unknown or not complete", () => {
-        const bad = [{ type: "video" }, { type: "thought", icon: "bomb", key: ["John", "God"] }, { type: "timeline", points: ["1", "2"], at: 5, key: ["John", "God"] }, { type: "list", id: "a", items: [["a", "b"]], at: 0 }, { type: "art", scene: "scene.webp", art: [{ file: "gone.png", x: 0, y: 0, w: 1 }] }]
+        const bad = [{ type: "video" }, { type: "thought", icon: "bomb", key: ["John", "God"] }, { type: "timeline", points: ["1", "2"], at: 5, key: ["John", "God"] }, { type: "list", id: "a", items: [["a", "b"]], at: 0 }, { type: "list", id: "a", items: [["a", "b"]], at: "length" }, { type: "compare", icon: "x", first: ["Jo", "For Go"], second: ["hn 3:16", "d so loved"] }, { type: "art", scene: "scene.webp", art: [{ file: "gone.png", x: 0, y: 0, w: 1 }] }]
         const check = checkSermon(make(bad.map((animation) => ({ ...verse, animation }))), new Set(names))
         expect(check.animated).toBe(0)
         expect(check.warnings).toHaveLength(bad.length)
@@ -90,7 +90,20 @@ describe("hasSameWords", () => {
         expect(hasSameWords(slide, undefined)).toBe(false)
     })
 
-    it("does not check title slides, which are pictures", () => {
-        expect(hasSameWords({ text: ["", ""], animation: { type: "art", scene: "a.webp", art: [] } }, [])).toBe(true)
+    it("a title slide has no text, so added text is shown", () => {
+        const title: any = { text: ["", ""], animation: { type: "art", scene: "a.webp", art: [] } }
+        expect(hasSameWords(title, [])).toBe(true)
+        expect(hasSameWords(title, items("New text"))).toBe(false)
+    })
+
+    it("a list is not animated when one of its slides is edited", () => {
+        const texts = [
+            ["a", "one"],
+            ["b", "two"]
+        ]
+        const slides = texts.map((text, at) => ({ items: items(...text), sermon: { text, animation: { type: "list", id: "x", items: texts, at } } }))
+        const show = { slides: { 1: slides[0], 2: slides[1] } }
+        expect(isSameSermon(show, slides[0])).toBe(true)
+        expect(isSameSermon({ slides: { 1: slides[0], 2: { ...slides[1], items: items("b", "changed") } } }, slides[0])).toBe(false)
     })
 })
