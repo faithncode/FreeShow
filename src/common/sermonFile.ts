@@ -28,7 +28,7 @@ export const SERMON_COLORS = ["ink", "soft", "key", "mark", "mute", "card", "lin
 // places on a 1920x1080 slide: text [x, y, width, height], title and subject [x, y, width]
 export type SermonBoxes = { text: [number, number, number, number]; title: [number, number, number]; subject: [number, number, number] }
 export const SERMON_BOXES: SermonBoxes = { text: [34, 59, 1347, 965], title: [1420, 600, 460], subject: [1431, 735, 483] }
-export type SermonTheme = { background: string; subject: string; title: string; font: string; cameras?: { [camera: string]: string }; colors?: { [key in (typeof SERMON_COLORS)[number]]?: string }; boxes?: SermonBoxes }
+export type SermonTheme = { background: string; subject?: string; title?: string; font: string; cameras?: { [camera: string]: string }; colors?: { [key in (typeof SERMON_COLORS)[number]]?: string }; boxes?: SermonBoxes }
 
 export type SermonFile = {
     format: string
@@ -65,12 +65,18 @@ export function isSafeSermonName(name: unknown): name is string {
 
 const isPair = (value: unknown): value is SermonTexts => Array.isArray(value) && value.length === 2 && value.every((a) => typeof a === "string")
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value)
+// the text of a slide is stored as HTML
+export function decodeText(html: string): string {
+    const named: { [name: string]: string } = { lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", amp: "&" }
+    return html.replace(/<br\s*\/?>/gi, " ").replace(/&(?:#(\d+)|#x([0-9a-f]+)|(lt|gt|quot|apos|nbsp|amp));/gi, (_all, number, hex, name) => (name ? named[name.toLowerCase()] : String.fromCodePoint(number ? Number(number) : parseInt(hex, 16))))
+}
+
 const oneLine = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim()
 const plain = (text: string) => text.normalize("NFC").replace(/[\s\u200b-\u200d\ufeff]+/g, "")
 
 // false when the slide has been edited, so old words are never animated
 export function hasSameWords(slide: { text: SermonTexts; animation?: SermonAnimation }, items: any[] | undefined): boolean {
-    const words = plain((items || []).flatMap((item) => (item?.lines || []).flatMap((line: any) => (line?.text || []).map((a: any) => a?.value || ""))).join(""))
+    const words = plain((items || []).flatMap((item) => (item?.lines || []).flatMap((line: any) => (line?.text || []).map((a: any) => decodeText(a?.value || "")))).join(""))
     return slide.text.every((text) => words.includes(plain(text))) && words.length === plain(slide.text.join("")).length
 }
 
@@ -119,7 +125,7 @@ export function checkSermon(data: any, good: Set<string>): SermonCheck {
 
 function getThemeProblem(theme: any, hasPicture: (name: unknown) => boolean, good: Set<string>) {
     if (!theme || typeof theme !== "object") return "The animation design is missing."
-    if (!hasPicture(theme.background) || !hasPicture(theme.subject) || !hasPicture(theme.title)) return "A picture used by the animations is missing or damaged."
+    if (!hasPicture(theme.background) || [theme.subject, theme.title].some((name) => name && !hasPicture(name))) return "A picture used by the animations is missing or damaged."
     if (!isSafeSermonName(theme.font) || !FONT.test(theme.font) || !good.has(theme.font)) return "The font is missing or damaged."
     return ""
 }
@@ -152,11 +158,11 @@ function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => 
         return art && hasPicture(animation.scene) ? "" : "a title picture is missing or damaged."
     }
 
-    if (!first.trim() || !second.trim()) return "the text is missing."
-    if (animation.type === "verse") return ""
+    if (!first.trim()) return "the text is missing."
+    if (animation.type === "verse") return second.trim() ? "" : "the text is missing."
 
     if (animation.type === "thought" || animation.type === "timeline") {
-        if (!isPair(animation.key) || !animation.key.every((key: string, i: number) => key && slide.text[i].includes(key))) return wrongWords
+        if (!isPair(animation.key) || !animation.key.every((key: string, i: number) => slide.text[i].includes(key))) return wrongWords
         if (animation.type === "thought") return SERMON_ICONS.includes(animation.icon) ? "" : "the icon is unknown."
         const points = Array.isArray(animation.points) && animation.points.length > 1 && animation.points.length < 7 && animation.points.every((a: any) => typeof a === "string" && a)
         return points && Number.isInteger(animation.at) && animation.points[animation.at] ? "" : "the timeline is not complete."
@@ -164,7 +170,7 @@ function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => 
 
     if (animation.type === "compare") {
         if (!isPair(animation.first) || !isPair(animation.second)) return wrongWords
-        if (!slide.text.every((text, i) => animation.first[i].trim() && animation.second[i].trim() && oneLine(`${animation.first[i].trim()} ${animation.second[i].trim()}`) === oneLine(text))) return wrongWords
+        if (!slide.text.every((text, i) => (!text.trim() && !animation.first[i] && !animation.second[i]) || (animation.first[i].trim() && animation.second[i].trim() && oneLine(`${animation.first[i].trim()} ${animation.second[i].trim()}`) === oneLine(text)))) return wrongWords
         return SERMON_ICONS.includes(animation.icon) ? "" : "the icon is unknown."
     }
 
@@ -183,7 +189,7 @@ export function getAnimationFiles(sermon: Pick<SermonFile, "theme" | "slides">):
     if (!sermon.theme) return []
     const { background, subject, title, font } = sermon.theme
     const art = sermon.slides.flatMap(({ animation }) => (animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : []))
-    return [...new Set([background, subject, title, font, ...art, ...Object.values(sermon.theme.cameras || {})])]
+    return [...new Set([background, subject, title, font, ...art, ...Object.values(sermon.theme.cameras || {})])].filter((name): name is string => !!name)
 }
 
 export function getSermonReport(title: string, slides: number, animated: number, warnings: string[]): string {

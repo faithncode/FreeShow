@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkSermon, getSermonReport, hasSameWords, isSafeSermonName, isSameSermon } from "./sermonFile"
+import { checkSermon, decodeText, getSermonReport, hasSameWords, isSafeSermonName, isSameSermon } from "./sermonFile"
 import { getShowImportNames } from "./linkMedia"
 
 const theme = { background: "bg.jpg", subject: "heart.png", title: "title.png", font: "font.ttf" }
@@ -105,5 +105,31 @@ describe("hasSameWords", () => {
         const show = { slides: { 1: slides[0], 2: slides[1] } }
         expect(isSameSermon(show, slides[0])).toBe(true)
         expect(isSameSermon({ slides: { 1: slides[0], 2: { ...slides[1], items: items("b", "changed") } } }, slides[0])).toBe(false)
+    })
+})
+
+describe("slides of other sermons", () => {
+    it("animates a point in one language", () => {
+        const one = { text: ["Those who wait, seek are those who recognise Jesus", ""], animation: { type: "thought", icon: "heart", key: ["recognise Jesus", ""] } }
+        const two = { text: ["It is not enough to begin; one must also end.", ""], animation: { type: "compare", icon: "x", first: ["It is not enough to begin;", ""], second: ["one must also end.", ""] } }
+        expect(checkSermon(make([one, two]), new Set(names))).toMatchObject({ warnings: [], animated: 2 })
+    })
+
+    it("accepts a thought without highlighted words, but not an empty slide", () => {
+        const plainThought = { text: ["Only this", ""], animation: { type: "thought", icon: "heart", key: ["", ""] } }
+        expect(checkSermon(make([plainThought]), new Set(names)).animated).toBe(1)
+        expect(checkSermon(make([{ ...plainThought, text: ["", ""] }]), new Set(names)).animated).toBe(0)
+    })
+
+    it("does not need a subject and a small title", () => {
+        const { subject: _s, title: _t, ...rest } = theme
+        expect(checkSermon(make([verse], { theme: rest }), new Set(names))).toMatchObject({ warnings: [], animated: 1 })
+        expect(checkSermon(make([verse], { theme: { ...theme, subject: "gone.png" } }), new Set(names)).animated).toBe(0)
+    })
+
+    it("knows text that is stored as HTML", () => {
+        const items = [{ lines: [{ text: [{ value: "Lessons of Anna &amp; Simeon &lt;3&nbsp;&quot;now&quot;" }] }] }]
+        expect(hasSameWords({ text: ['Lessons of Anna & Simeon <3 "now"', ""], animation: { type: "verse" } }, items)).toBe(true)
+        expect(decodeText("a &amp;lt; b<br>c &#39;d&#39;")).toBe("a &lt; b c 'd'")
     })
 })

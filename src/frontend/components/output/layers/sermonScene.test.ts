@@ -31,4 +31,18 @@ describe("Live Sermon slides", () => {
     it("a verse has the size of a verse in every layout", () => {
         expect(getLineHtml({ text: ["John 3:16", "For God"], animation: { type: "verse" } })).toContain('class="verse"')
     })
+
+    it("has no empty line for a slide in one language", () => {
+        const text: [string, string] = ["Not this; but that", ""]
+        const all: any[] = [
+            { type: "thought", icon: "heart", key: ["this", ""] },
+            { type: "thought", icon: "heart", key: ["", ""] },
+            { type: "compare", icon: "x", first: ["Not this;", ""], second: ["but that", ""] },
+            { type: "timeline", points: ["1", "2"], at: 0, key: ["", ""] },
+            { type: "list", id: "a", items: [text], at: 0 }
+        ]
+        for (const animation of all) for (let form = 0; form < 5; form++) expect(read(getSermonHtml({ text, animation }, form)).every((a) => a.trim())).toBe(true)
+        expect(read(getLineHtml({ text, animation: all[0] }))).toEqual([text[0]])
+        expect(getSermonHtml({ text, animation: all[1] }, 0)).not.toContain('class="k')
+    })
 })

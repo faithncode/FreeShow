@@ -37,6 +37,7 @@ class Words {
     }
 
     mark(text: string, key: string, big = false) {
+        if (!key) return this.write(text)
         let start = text.indexOf(key)
         if (start < 0) return this.write(text)
         let end = start + key.length
@@ -49,12 +50,15 @@ class Words {
     }
 }
 
-const pair = ([first, second]: SermonTexts, big = "") => `<div><p${big}>${first}</p><p class="e2">${second}</p></div>`
+// a slide can be in one language only
+const under = (second: string) => (second ? `<p class="e2">${second}</p>` : "")
+const pair = ([first, second]: SermonTexts, big = "") => `<div><p${big}>${first}</p>${under(second)}</div>`
 
 // both languages as plain lines, under a large camera
 export function getLineHtml({ text, animation }: SermonData): string {
     const words = new Words()
-    return `<p class="key">${words.write(text[0])}</p><p${animation?.type === "verse" ? ' class="verse"' : ""}>${words.write(text[1])}</p>`
+    const first = `<p class="key">${words.write(text[0])}</p>`
+    return text[1] ? `${first}<p${animation?.type === "verse" ? ' class="verse"' : ""}>${words.write(text[1])}</p>` : first
 }
 
 // null when there is no such form
@@ -70,7 +74,7 @@ export function getSermonHtml({ text, animation }: SermonData, form: number, pre
         const last = points.length - 1
         words.time = 700
         const dots = points.map((point, i) => `<b class="${i === at ? "on" : ""}" style="left:${(i / last) * 100}%">${esc(point)}</b>`).join("")
-        return `<div class="tl"><i style="--f:${previousPoint / last};--b:${at / last}"></i>${dots}</div><p>${words.mark(text[0], key[0], form === 0)}</p><p class="e2">${words.mark(text[1], key[1])}</p>`
+        return `<div class="tl"><i style="--f:${previousPoint / last};--b:${at / last}"></i>${dots}</div><p>${words.mark(text[0], key[0], form === 0)}</p>${under(words.mark(text[1], key[1]))}`
     }
 
     if (animation.type === "list") {
@@ -81,13 +85,14 @@ export function getSermonHtml({ text, animation }: SermonData, form: number, pre
     // one tight card, for long text
     if (form === 3 || form === 4) {
         const line = (i: number) => {
+            if (!text[i]) return ""
             if (animation.type === "thought") return words.mark(text[i], animation.key[i])
             const quiet = `<span class="dim">${words.write(animation.first[i], 30)}</span>`
             words.time += 250
             return `${quiet} <span class="k" style="--i:${words.time + 300}">${words.write(animation.second[i])}</span>`
         }
         const top = form === 3 ? badge(animation.type === "compare" ? "check" : animation.icon, 200) : ""
-        return `<div class="cd one ${form === 3 ? "ti" : ""} rise" style="--i:0">${top}<p>${line(0)}</p><p class="e2">${line(1)}</p></div>`
+        return `<div class="cd one ${form === 3 ? "ti" : ""} rise" style="--i:0">${top}<p>${line(0)}</p>${under(line(1))}</div>`
     }
     if (form > 4) return null
 

@@ -63,7 +63,7 @@
 
         try {
             // all slides need these, the title pictures are only needed by their own slide
-            const shared = [theme.background, theme.subject, theme.title]
+            const shared = [theme.background, theme.subject, theme.title].filter((name): name is string => !!name)
             const others = Object.keys(sermon.files).filter((name) => ![theme.font, ...shared, ...Object.values(theme.cameras || {})].includes(name))
             const notLoaded = new Set<string>()
             const cameras = samples || still ? Object.values(theme.cameras || {}) : []
@@ -265,8 +265,8 @@
                 <img class="full scene" class:on={art?.scene === name} src={src(name)} alt="" />
             {/each}
 
-            <img class="corner" class:off={!!art || plain} style={place(boxes.subject)} src={src(theme.subject)} alt="" />
-            <img class="corner" class:off={!!art || plain} style={place(boxes.title)} src={src(theme.title)} alt="" />
+            {#if theme.subject}<img class="corner" class:off={!!art || plain} style={place(boxes.subject)} src={src(theme.subject)} alt="" />{/if}
+            {#if theme.title}<img class="corner" class:off={!!art || plain} style={place(boxes.title)} src={src(theme.title)} alt="" />{/if}
 
             {#key shownKey}
                 {#each art?.art || [] as { file, x, y, w }, i}
