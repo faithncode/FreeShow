@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkSermon, decodeText, getSermonReport, hasSameWords, isSafeSermonName, isSameSermon } from "./sermonFile"
+import { checkSermon, decodeText, getAnimationFiles, getSermonReport, hasSameWords, isSafeSermonName, isSameSermon } from "./sermonFile"
 import { getShowImportNames } from "./linkMedia"
 
 const theme = { background: "bg.jpg", subject: "heart.png", title: "title.png", font: "font.ttf" }
@@ -15,7 +15,7 @@ describe("checkSermon", () => {
     })
 
     it("refuses other files, and files from a newer FreeShow", () => {
-        for (const data of [null, "text", {}, { format: "other" }, make([]), make([verse], { version: 2 }), make([verse], { title: "" })]) {
+        for (const data of [null, "text", {}, { format: "other" }, make([]), make([verse], { version: 3 }), make([verse], { title: "" })]) {
             const check = checkSermon(data, new Set(names))
             expect(check.sermon).toBeNull()
             expect(check.errors).toHaveLength(1)
@@ -55,6 +55,15 @@ describe("checkSermon", () => {
         expect(check.sermon?.slides).toHaveLength(bad.length)
     })
 
+    it("accepts a page for a slide, and turns off only the ones that are not complete", () => {
+        const page = (animation: any, text = verse.text) => ({ text, animation: { type: "html", ...animation } })
+        const slides = [page({ file: "s1.html" }), page({ file: "s1.html", assets: ["scene.webp"] }, ["", "One language"]), page({ file: "gone.html" }), page({ file: "bg.jpg" }), page({ file: "s1.html", assets: ["gone.png"] }), page({ file: "s1.html" }, ["", ""])]
+        const check = checkSermon(make(slides, { version: 2 }), new Set([...names, "s1.html"]))
+        expect(check.sermon?.slides.map((a) => !!a.animation)).toEqual([true, true, false, false, false, false])
+        expect(check.warnings).toHaveLength(4)
+        expect(getAnimationFiles(check.sermon!)).toEqual(expect.arrayContaining(["s1.html", "scene.webp"]))
+    })
+
     it("only keeps plain colors and places inside the slide", () => {
         const check = checkSermon(make([verse], { theme: { ...theme, colors: { ink: "#fff", key: "red;background:url(http://x)" }, boxes: { text: [1, 2, 3, 99999], title: [1, 2, 3] } } }), new Set(names))
         expect(check.sermon?.theme?.colors).toEqual({ ink: "#fff" })
@@ -63,7 +72,7 @@ describe("checkSermon", () => {
     })
 
     it("refuses names that could leave the folder or are not pictures or fonts", () => {
-        for (const name of ["../a.jpg", "a/b.jpg", "a\\b.jpg", "C:a.jpg", ".a.jpg", "a.js", "a.html", "a.svg", ""]) expect(isSafeSermonName(name)).toBe(false)
+        for (const name of ["../a.jpg", "a/b.jpg", "a\\b.jpg", "C:a.jpg", ".a.jpg", "a.js", "a.svg", ""]) expect(isSafeSermonName(name)).toBe(false)
         expect(isSafeSermonName("001.jpg")).toBe(true)
     })
 

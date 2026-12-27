@@ -1,10 +1,10 @@
 // Live Sermon files (.sermon): a zip with "sermon.json" and a flat "files" folder: the presentation (.pptx), pictures and one font.
-// The presentation is imported like any Sermon PPT, and stays editable. The animations are only data, FreeShow draws them over the slides, so a file can never run code.
+// The presentation is imported like any Sermon PPT, and stays editable. Animations are drawn over the slides: data for FreeShow (version 1), or a page for each slide that runs in a locked frame (version 2, see sermonFrame.ts).
 // A problem with the presentation stops the import. A problem with an animation only turns that animation off.
 // No file access here.
 
 export const SERMON_FORMAT = "freeshow-sermon"
-export const SERMON_VERSION = 1
+export const SERMON_VERSION = 2
 export const SERMON_EXTENSION = "sermon"
 export const SERMON_FOLDER = "Sermon"
 
@@ -14,7 +14,8 @@ export type SermonIcon = (typeof SERMON_ICONS)[number]
 export type SermonArt = { file: string; x: number; y: number; w: number }
 // texts are always [first language, second language]
 export type SermonTexts = [string, string]
-export type SermonAnimation = { type: "art"; scene: string; art: SermonArt[]; sweep?: boolean } | { type: "verse" } | { type: "thought"; icon: SermonIcon; key: SermonTexts } | { type: "compare"; icon: SermonIcon; first: SermonTexts; second: SermonTexts } | { type: "timeline"; points: string[]; at: number; key: SermonTexts } | { type: "list"; id: string; items: SermonTexts[]; at: number }
+// html: the base style of the page is the finished look, assets are the pictures it uses
+export type SermonAnimation = { type: "html"; file: string; assets?: string[]; verse?: boolean } | { type: "art"; scene: string; art: SermonArt[]; sweep?: boolean } | { type: "verse" } | { type: "thought"; icon: SermonIcon; key: SermonTexts } | { type: "compare"; icon: SermonIcon; first: SermonTexts; second: SermonTexts } | { type: "timeline"; points: string[]; at: number; key: SermonTexts } | { type: "list"; id: string; items: SermonTexts[]; at: number }
 
 export type SermonSlide = {
     name?: string
@@ -62,9 +63,10 @@ export type SermonCheck = { errors: string[]; warnings: string[]; animated: numb
 const PICTURE = /\.(jpe?g|png|webp)$/i
 const PRESENTATION = /\.pptx$/i
 const FONT = /\.(ttf|otf|woff2?)$/i
+const PAGE = /\.html$/i
 
 export function isSafeSermonName(name: unknown): name is string {
-    return typeof name === "string" && name.length < 200 && !name.startsWith(".") && !/[/\\\0:*?"<>|]/.test(name) && (PICTURE.test(name) || FONT.test(name) || PRESENTATION.test(name))
+    return typeof name === "string" && name.length < 200 && !name.startsWith(".") && !/[/\\\0:*?"<>|]/.test(name) && (PICTURE.test(name) || FONT.test(name) || PRESENTATION.test(name) || PAGE.test(name))
 }
 
 const isPair = (value: unknown): value is SermonTexts => Array.isArray(value) && value.length === 2 && value.every((a) => typeof a === "string")
@@ -115,7 +117,7 @@ export function checkSermon(data: any, good: Set<string>): SermonCheck {
     let animated = 0
     sermon.slides.forEach((slide, i) => {
         if (!slide.animation) return
-        const problem = themeProblem || getAnimationProblem(slide, hasPicture)
+        const problem = themeProblem || getAnimationProblem(slide, hasPicture, good)
         if (!problem) {
             animated++
             return
@@ -152,7 +154,7 @@ function safeBoxes(boxes: any): SermonBoxes {
     return { text: get("text"), title: get("title"), subject: get("subject") }
 }
 
-function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => boolean): string {
+function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => boolean, good: Set<string>): string {
     const animation = slide.animation as any
     const [first, second] = slide.text
     const wrongWords = "the animation does not have the same words as the slide."
@@ -160,6 +162,13 @@ function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => 
     if (animation.type === "art") {
         const art = Array.isArray(animation.art) && animation.art.length && animation.art.every((a: any) => hasPicture(a?.file) && isNumber(a.x) && isNumber(a.y) && isNumber(a.w))
         return art && hasPicture(animation.scene) ? "" : "a title picture is missing or damaged."
+    }
+
+    // a page can be for a slide in one language
+    if (animation.type === "html") {
+        if (!slide.text.some((a) => a.trim())) return "the text is missing."
+        if (!isSafeSermonName(animation.file) || !PAGE.test(animation.file) || !good.has(animation.file)) return "the animation is missing or damaged."
+        return animation.assets === undefined || (Array.isArray(animation.assets) && animation.assets.every(hasPicture)) ? "" : "a picture is missing or damaged."
     }
 
     if (!first.trim()) return "the text is missing."
@@ -192,7 +201,7 @@ function getAnimationProblem(slide: SermonSlide, hasPicture: (name: unknown) => 
 export function getAnimationFiles(sermon: Pick<SermonFile, "theme" | "slides">): string[] {
     if (!sermon.theme) return []
     const { background, subject, title, font } = sermon.theme
-    const art = sermon.slides.flatMap(({ animation }) => (animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : []))
+    const art = sermon.slides.flatMap(({ animation }) => (animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : animation?.type === "html" ? [animation.file, ...(animation.assets || [])] : []))
     return [...new Set([background, subject, title, font, ...art, ...Object.values(sermon.theme.cameras || {})])].filter((name): name is string => !!name)
 }
 

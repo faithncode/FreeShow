@@ -5,10 +5,12 @@
     import { onDestroy } from "svelte"
     import { fade, fly } from "svelte/transition"
     import { SERMON_BOXES, type SermonAnimation, type SermonTheme } from "../../../../common/sermonFile"
-    import { getCameraBox, getLayoutOrder, getSermonLayout, isTextLayout, type SermonCamera, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
+    import { getCameraBox, getLayoutOrder, getSermonLayout, isTextLayout, type SermonCamera, type SermonLayout, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
     import type { Show, Slide } from "../../../../types/Show"
     import { fitsInPlace, getLineHtml, getSermonHtml, SERMON_FORMS } from "./sermonScene"
-    import { getSermonFont } from "./sermonFonts"
+    import { getDataUrl, getSermonFont } from "./sermonFonts"
+    import { SermonPlayer } from "./sermonPlayer"
+    import { getFrameHtml } from "../../../../common/sermonFrame"
 
     export let sermon: NonNullable<Show["sermon"]>
     export let slide: Slide["sermon"] | undefined
@@ -50,7 +52,27 @@
     let fontName = ""
     let missing = new Set<string>()
     let retryTimeout: NodeJS.Timeout | null = null
+    // the slides that are a page of their own, and the pictures they use
+    let pages: { [name: string]: string } = {}
+    let fontData = ""
+    let player: SermonPlayer | null = null
+    const isPage = (name: string) => /\.html$/i.test(name)
     $: load(sermonKey)
+
+    // the element is made again when everything has been loaded again
+    function frames(elem: HTMLElement) {
+        const made = new SermonPlayer(elem, () => {
+            visible = false
+            setShown()
+        })
+        player = made
+        return {
+            destroy() {
+                made.destroy()
+                if (player === made) player = null
+            }
+        }
+    }
 
     async function load(key: string, attempt = 0) {
         if (retryTimeout) clearTimeout(retryTimeout)
@@ -69,12 +91,18 @@
             const notLoaded = new Set<string>()
             const cameras = samples || still ? Object.values(theme.cameras || {}) : []
             const font = loadUrl(theme.font).then((url) => getSermonFont(url))
-            const loading = Promise.all([font, ...cameras.map((name) => loadUrl(name).catch(() => "")), ...shared.map(loadPicture), ...others.map((name) => loadPicture(name).catch(() => notLoaded.add(name)))])
+            const newPages: { [name: string]: string } = {}
+            const loadPage = async (name: string) => (newPages[name] = await (await fetch(await loadUrl(name))).text())
+            let newFont = ""
+            const pageFont = others.some(isPage) ? loadUrl(theme.font).then(async (url) => (newFont = await getDataUrl(url))) : null
+            const loading = Promise.all([font, pageFont, ...cameras.map((name) => loadUrl(name).catch(() => "")), ...shared.map(loadPicture), ...others.map((name) => (isPage(name) ? loadPage(name) : loadPicture(name)).catch(() => notLoaded.add(name)))])
             await Promise.race([loading, new Promise((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))])
             if (destroyed || key !== sermonKey) return
 
             fontName = await font
             missing = notLoaded
+            pages = newPages
+            fontData = newFont
             if (missing.size) console.error("Live Sermon pictures could not be loaded:", [...missing])
             ready = true
             onReady?.()
@@ -107,7 +135,7 @@
     }
 
     function getBoxes(id: SermonLayoutId, { boxes }: SermonTheme) {
-        const { title, subject, text } = getSermonLayout(id)
+        const { title, subject, text } = getSermonLayout(id) as SermonLayout
         const normal = boxes || SERMON_BOXES
         return { title: title || normal.title, subject: subject || normal.subject, text: id === "text" ? normal.text : text }
     }
@@ -127,7 +155,7 @@
     let lastPoint = 0
     let sweep = 0
     let shownLayout: SermonLayoutId = "text"
-    $: if (ready && textElem && width) show(slide, choice)
+    $: if (ready && textElem && player && width) show(slide, choice)
 
     function show(slide: Slide["sermon"] | undefined, choice: SermonLayoutChoice | undefined) {
         const key = JSON.stringify([slide || null, choice || "text"])
@@ -135,12 +163,50 @@
         const previous = shownKey ? JSON.parse(shownKey)[0] : null
         shownKey = key
 
+        if (slide?.animation?.type === "html") {
+            const order = getLayoutOrder(choice, slide.chosen || slide.shot)
+            // a camera without text needs no page
+            if (isTextLayout(order[0])) {
+                showPage(slide, order.filter(isTextLayout), key)
+                return
+            }
+        }
+        player?.leave(!visible)
+
         try {
             visible = !!slide?.animation && draw(slide, previous)
         } catch (err) {
             console.error("Live Sermon animation failed, the normal slide is shown:", err)
             visible = false
         }
+        setShown()
+    }
+
+    // what was shown stays until the next page is ready
+    async function showPage(slide: NonNullable<Slide["sermon"]>, order: SermonLayoutId[], key: string) {
+        const animation = slide.animation as Extract<SermonAnimation, { type: "html" }>
+        let id: SermonLayoutId | null | undefined = null
+
+        try {
+            if (![animation.file, ...(animation.assets || [])].some((name) => missing.has(name))) {
+                const assets = Object.fromEntries(await Promise.all((animation.assets || []).map(async (name) => [name, await getDataUrl(urls[name])])))
+                if (key !== shownKey || !player) return
+                const page = getFrameHtml({ html: pages[animation.file], font: fontData, colors: theme.colors, assets })
+                const areas = order.map((id) => ({ id, area: getBoxes(id, theme).text! }))
+                id = await player.show({ page, text: slide.text, verse: animation.verse, areas, still })
+            }
+        } catch (err) {
+            console.error("Live Sermon animation failed, the normal slide is shown:", err)
+        }
+        if (id === undefined || key !== shownKey || destroyed) return
+
+        if (id) {
+            art = null
+            lastPoint = 0
+            if (textElem) clearText(textElem)
+            useLayout(id)
+        } else player?.leave(true)
+        visible = !!id
         setShown()
     }
 
@@ -277,6 +343,7 @@
             {/key}
 
             <div class="text" bind:this={textElem} />
+            <div class="frames" use:frames />
             {#if camera}
                 {@const box = getCameraBox(camera)}
                 <!-- the switcher puts the camera here -->
@@ -408,6 +475,11 @@
         top: 66%;
         background: var(--accent);
         animation-delay: 0.18s;
+    }
+
+    .frames {
+        position: absolute;
+        inset: 0;
     }
 
     .text {

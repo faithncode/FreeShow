@@ -22,8 +22,10 @@ Version 1 files keep working with the drawing code that exists.
 
 ## Rules for an animation
 - Draws only inside the text area of the shot, given as `--x --y --w --h`. The rest is transparent.
-- Leaves `<p data-text="0">` and `<p data-text="1">` empty. A part of the words can be placed on its own with `data-w="4-8"`, and together all parts must be the whole text. FreeShow puts in the words from the PPT, so words can not be wrong or old. An edited slide shows its new words.
+- Leaves `<p data-text="0">` and `<p data-text="1">` empty. A part of the words can be placed on its own with `data-w="4-8"`, and together all parts must be the whole text. FreeShow puts in the words from the PPT, so words can not be wrong or old. A slide that is edited in FreeShow afterwards is shown as the normal slide.
 - Gets the colors and font of the sermon, and `start` and `leave` messages.
+- Its base style is the finished look, and animations start from another state. So it can be measured and shown without movement.
+- May add numbers, never words.
 - Works in every shot that has room, not only the planned one.
 
 ## Look: a corporate explainer
