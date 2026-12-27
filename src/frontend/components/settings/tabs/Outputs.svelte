@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { SERMON_MODES } from "../../../../common/sermonLayouts"
     import { onDestroy } from "svelte"
     import { uid } from "uid"
     import { BLACKMAGIC, NDI, OMT, OUTPUT } from "../../../../types/Channels"
@@ -7,7 +8,7 @@
     import type { Output, RtmpDestination } from "../../../../types/Output"
     import { AudioAnalyser } from "../../../audio/audioAnalyser"
     import { requestMain } from "../../../IPC/main"
-    import { activePage, activePopup, activeStage, activeStyle, alertMessage, currentOutputSettings, ndiData, omtData, os, outputDisplay, outputs, rtmpStatus, saved, settingsTab, stageShows, styles, toggleOutputEnabled } from "../../../stores"
+    import { dictionary, activePage, activePopup, activeStage, activeStyle, alertMessage, currentOutputSettings, ndiData, omtData, os, outputDisplay, outputs, rtmpStatus, saved, settingsTab, stageShows, styles, toggleOutputEnabled } from "../../../stores"
     import { newToast } from "../../../utils/common"
     import { translateText } from "../../../utils/language"
     import { destroy, receive, send } from "../../../utils/request"
@@ -359,6 +360,8 @@
         return device.data?.supportsInternalKeying || device.data?.supportsExternalKeying || false
     }
 
+    $: sermonModes = SERMON_MODES.map((mode) => ({ value: mode, label: translateText(`settings.sermon_${mode}`, $dictionary) }))
+
     $: isCropped = currentOutput?.cropping && (currentOutput.cropping.left || 0) + (currentOutput.cropping.right || 0) + (currentOutput.cropping.top || 0) + (currentOutput.cropping.bottom || 0) > 0
     $: outputLabel = (currentOutput?.blackmagicData?.displayMode || `${currentOutput?.bounds?.width || 1920}x${currentOutput?.bounds?.height || 1080}`) + (isCropped ? ` - settings.cropped` : "")
 </script>
@@ -383,7 +386,7 @@
         {/if}
     </InputRow>
     <MaterialToggleSwitch label="stanza_text.main_whole" checked={!!currentOutput?.wholeStanza} defaultValue={false} on:change={(e) => updateOutput("wholeStanza", e.detail)} />
-    <MaterialToggleSwitch label="settings.sermon_animations" checked={!!currentOutput?.sermonAnimations} defaultValue={false} on:change={(e) => updateOutput("sermonAnimations", e.detail)} />
+    <MaterialDropdown label="settings.live_sermon" options={sermonModes} value={currentOutput?.sermonMode || "normal"} on:change={(e) => updateOutput("sermonMode", e.detail)} />
 {/if}
 
 <!-- WIP toggle fullscreen (Mac) ?? Only working one time for some reason -->

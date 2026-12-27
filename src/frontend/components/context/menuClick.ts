@@ -1221,6 +1221,11 @@ const clickActions = {
     },
 
     // show
+    sermon_shot: (obj: ObjData) => {
+        if (obj.sel?.id !== "slide") return
+        popupData.set({ indexes: obj.sel.data.map((a) => a.index) })
+        activePopup.set("sermon_shot")
+    },
     slide_transition: (obj: ObjData) => {
         if (obj.sel?.id !== "slide") return
 

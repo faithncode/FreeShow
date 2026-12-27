@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { getSermonLayout, isSermonLayout } from "../../../common/sermonLayouts"
     import { onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
@@ -271,6 +272,10 @@
 
     $: isDeleteHighlighted = !!$slideDeleteHighlight?.indexes?.includes(index) && (showId === $activeShow?.id || showId === $activeEdit?.showId)
     $: highlightColor = $slideDeleteHighlight?.color || "#ff5454"
+
+    // LIVE SERMON
+    $: sermonShotId = slide?.sermon?.animation && Object.values($outputs).some((a) => a.sermonMode === "camera") ? slide.sermon.chosen || (slide.sermon.animation.type === "art" ? "" : slide.sermon.shot) : ""
+    $: sermonShot = isSermonLayout(sermonShotId) ? getSermonLayout(sermonShotId).name : ""
 </script>
 
 <div class="main" class:active class:focused style="{output?.color ? 'outline: 2px solid ' + getOutputColor(output.color) + ';' : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || noQuickEdit ? 100 / columns : 100}%;">
@@ -447,6 +452,10 @@
                         <span style="color: {$fullColors ? getContrast(color || '') : 'var(--text)'};opacity: 0.85;font-size: 0.9em;">{index + 1}</span>
                         <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : name || "—"}</span>
 
+                        {#if sermonShot}
+                            <span class="sermonShot">{sermonShot}</span>
+                        {/if}
+
                         <!-- group is locked! -->
                         {#if isGroupLocked}
                             <span class="lock"><Icon id="lock" size={0.7} style="color: var(--text);opacity: 0.3;" white /></span>
@@ -480,6 +489,17 @@
 </div>
 
 <style>
+    .sermonShot {
+        position: absolute;
+        inset-inline-end: 6px;
+        max-width: 60%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.75em;
+        opacity: 0.8;
+    }
+
     .main {
         display: flex;
         position: relative;

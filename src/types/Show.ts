@@ -108,7 +108,7 @@ export interface Slide {
     timeline?: Timeline
 
     customDynamicValues?: { [key: string]: string | [string, string][] } // used for scripture slides
-    sermon?: { text: SermonTexts; animation?: SermonAnimation; shot?: string } // Live Sermon animation, drawn over the normal slide
+    sermon?: { text: SermonTexts; animation?: SermonAnimation; shot?: string; chosen?: string } // Live Sermon animation, drawn over the normal slide
 }
 
 export interface Item {

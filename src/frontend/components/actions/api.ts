@@ -1,4 +1,5 @@
 import { Main } from "../../../types/IPC/Main"
+import type { SermonMode } from "../../../common/sermonLayouts"
 import type { MidiValues, TransitionType } from "../../../types/Show"
 import { clearAudio } from "../../audio/audioFading"
 import { AudioMicrophone } from "../../audio/audioMicrophone"
@@ -24,6 +25,7 @@ import { OutputHelper } from "../helpers/OutputHelper"
 import { changeOutputStyle, playSlideTimers, randomSlide, replaceDynamicValues, selectProjectShow, sendMidi, startShowSync } from "../helpers/showActions"
 import { startTimerById, startTimerByName, stopTimers } from "../helpers/timerTick"
 import { clearAll, clearBackground, clearDrawing, clearOverlay, clearOverlays, clearScene, clearSlide, clearTimers, restoreOutput } from "../output/clear"
+import { getSermonLayouts, getSermonLayoutState, setSermonLayout, setSermonMode } from "../output/layers/sermonState"
 import { fadePause, skipNext, skipPrev, spotifyPause, spotifyPlay } from "../output/preview/SpotifyManager"
 import { formatText } from "../show/formatTextEditor"
 import { getPlainEditorText } from "../show/getTextEditor"
@@ -446,7 +448,13 @@ export const API_ACTIONS = {
     get_thumbnail: (data: API_media) => getThumbnail(data),
     get_slide_thumbnail: (data: API_slide_thumbnail) => getSlideThumbnail(data),
     get_pdf_thumbnails: (data: API_media) => getPDFThumbnails(data),
-    get_cleared: () => getClearedState()
+    get_cleared: () => getClearedState(),
+
+    // LIVE SERMON
+    sermon_mode: (data: { mode?: SermonMode; outputId?: string }) => setSermonMode(data),
+    sermon_layout: (data: { layout?: string; outputId?: string }) => setSermonLayout(data),
+    get_sermon_layout: (data: { outputId?: string }) => getSermonLayoutState(data),
+    get_sermon_layouts: () => getSermonLayouts()
 }
 
 /// RECEIVER / SENDER ///

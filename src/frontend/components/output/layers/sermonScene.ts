@@ -47,6 +47,12 @@ class Words {
 
 const pair = ([first, second]: SermonTexts, big = "") => `<div><p${big}>${first}</p><p class="e2">${second}</p></div>`
 
+// both languages as plain lines, under a large camera
+export function getLineHtml({ text }: SermonData): string {
+    const words = new Words()
+    return `<p class="key">${words.write(text[0])}</p><p>${words.write(text[1])}</p>`
+}
+
 // null when there is no such form
 export function getSermonHtml({ text, animation }: SermonData, form: number, previousPoint = 0): string | null {
     const words = new Words()

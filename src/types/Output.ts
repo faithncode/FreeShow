@@ -1,3 +1,4 @@
+import type { SermonLayoutId, SermonMode } from "../common/sermonLayouts"
 import type { ScreenInfo } from "../common/screens"
 import type { Cropping, Resolution } from "./Settings"
 import type { OutBackground, OutScene, OutSlide, OutTransition } from "./Show"
@@ -38,7 +39,8 @@ export interface Output {
     taskbar?: boolean
     style?: string
     wholeStanza?: boolean // show all the slides of a stanza as one
-    sermonAnimations?: boolean // draw the animations of a Live Sermon over its normal slides
+    sermonMode?: SermonMode // Live Sermon, empty is normal slides
+    sermonLayout?: { layout: SermonLayoutId; slide: string } // chosen for the slide that is shown, until the next slide
     show?: any
     out?: OutData
 }

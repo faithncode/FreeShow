@@ -28,7 +28,7 @@ export const SERMON_COLORS = ["ink", "soft", "key", "mark", "mute", "card", "lin
 // places on a 1920x1080 slide: text [x, y, width, height], title and subject [x, y, width]
 export type SermonBoxes = { text: [number, number, number, number]; title: [number, number, number]; subject: [number, number, number] }
 export const SERMON_BOXES: SermonBoxes = { text: [34, 59, 1347, 965], title: [1420, 600, 460], subject: [1431, 735, 483] }
-export type SermonTheme = { background: string; subject: string; title: string; font: string; colors?: { [key in (typeof SERMON_COLORS)[number]]?: string }; boxes?: SermonBoxes }
+export type SermonTheme = { background: string; subject: string; title: string; font: string; cameras?: { [camera: string]: string }; colors?: { [key in (typeof SERMON_COLORS)[number]]?: string }; boxes?: SermonBoxes }
 
 export type SermonFile = {
     format: string
@@ -88,6 +88,8 @@ export function checkSermon(data: any, good: Set<string>): SermonCheck {
     } else {
         sermon.theme!.colors = safeColors(sermon.theme!.colors)
         sermon.theme!.boxes = safeBoxes(sermon.theme!.boxes)
+        // only used in the previews of the layouts
+        sermon.theme!.cameras = Object.fromEntries(Object.entries(sermon.theme!.cameras || {}).filter(([, name]) => hasPicture(name)))
     }
 
     let animated = 0
@@ -170,14 +172,14 @@ export function getAnimationFiles(sermon: Pick<SermonFile, "theme" | "slides">):
     if (!sermon.theme) return []
     const { background, subject, title, font } = sermon.theme
     const art = sermon.slides.flatMap(({ animation }) => (animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : []))
-    return [...new Set([background, subject, title, font, ...art])]
+    return [...new Set([background, subject, title, font, ...art, ...Object.values(sermon.theme.cameras || {})])]
 }
 
 export function getSermonReport(title: string, slides: number, animated: number, warnings: string[]): string {
     const lines = [`<b>${escapeHtml(title)}</b>`, `Slides ready: ${slides} (editable)`, `Animated: ${animated}`]
     if (warnings.length) lines.push("", "<b>Shown as normal slides:</b>", ...warnings.slice(0, 8).map(escapeHtml))
     if (warnings.length > 8) lines.push(`and ${warnings.length - 8} more`)
-    if (animated) lines.push("", "To show the animations, turn on <b>Live Sermon animations</b> for the output in Settings, Outputs.")
+    if (animated) lines.push("", "To show the animations, set <b>Live Sermon</b> for the output in Settings, Outputs.")
     return lines.join("<br>")
 }
 

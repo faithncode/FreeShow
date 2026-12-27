@@ -193,6 +193,12 @@
         move_connections: () => {
             hide = $disabledServers.stage === true
         },
+        sermon_shot: () => {
+            const id = $selected.id === "slide" && $activeShow ? getLayoutRef()[$selected.data[0]?.index]?.id : ""
+            const sermon = $showsCache[$activeShow?.id || ""]?.slides?.[id]?.sermon
+            hide = !sermon?.animation
+            enabled = !!sermon?.chosen
+        },
         slide_transition: () => {
             if ($selected.id === "slide" && $activeShow) {
                 let ref = getLayoutRef()

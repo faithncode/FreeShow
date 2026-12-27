@@ -3,13 +3,21 @@
 
 <script lang="ts">
     import { onDestroy } from "svelte"
-    import { SERMON_BOXES, type SermonTheme } from "../../../../common/sermonFile"
+    import { SERMON_BOXES, type SermonAnimation, type SermonTheme } from "../../../../common/sermonFile"
+    import { getCameraBox, getLayoutOrder, getSermonLayout, isTextLayout, type SermonCamera, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
     import type { Show, Slide } from "../../../../types/Show"
+    import { currentWindow } from "../../../stores"
     import { encodeFilePath } from "../../helpers/media"
-    import { fitsInPlace, getSermonHtml, SERMON_FORMS } from "./sermonScene"
+    import { fitsInPlace, getLineHtml, getSermonHtml, SERMON_FORMS } from "./sermonScene"
+    import { shownSermonLayouts } from "./sermonState"
 
     export let sermon: NonNullable<Show["sermon"]>
     export let slide: Slide["sermon"] | undefined
+    export let choice: SermonLayoutChoice | undefined = undefined
+    export let outputId = ""
+    // for the previews of the layouts: no movement, and a sample picture of the camera
+    export let still = false
+    export let onShown: ((layout: SermonLayoutId | "art" | null) => void) | null = null
 
     const LOAD_LIMIT = 8000
 
@@ -20,9 +28,12 @@
     let destroyed = false
 
     $: theme = sermon.theme
-    $: boxes = theme.boxes || SERMON_BOXES
+    // set when a slide is drawn, so everything changes at the same time
+    let layoutId: SermonLayoutId = "text"
+    let art: Extract<SermonAnimation, { type: "art" }> | null = null
+    let boxes = getBoxes("text", sermon.theme)
+    let camera: SermonCamera | undefined
     $: animation = slide?.animation
-    $: art = animation?.type === "art" ? animation : null
     $: src = (name: string) => encodeFilePath(sermon.files[name]?.path || "")
 
     // only load again when the sermon is different
@@ -34,11 +45,13 @@
     async function load(key: string) {
         ready = false
         visible = false
+        setShown()
         shownKey = ""
-        scenes = art ? [art.scene] : []
+        art = null
+        scenes = []
 
         try {
-            const pictures = Object.keys(sermon.files).filter((name) => name !== theme.font)
+            const pictures = Object.keys(sermon.files).filter((name) => name !== theme.font && !Object.values(theme.cameras || {}).includes(name))
             const font = loadFont(theme)
             await Promise.race([Promise.all([font, ...pictures.map(loadPicture)]), new Promise((_, reject) => setTimeout(() => reject(new Error("Loading took too long")), LOAD_LIMIT))])
             if (destroyed || key !== sermonKey) return
@@ -66,8 +79,26 @@
         fontName = name
     }
 
+    // the main window knows what is on the outputs from the previews
+    let shown: SermonLayoutId | "art" | null = null
+    function setShown() {
+        const layout = visible ? (art ? "art" : layoutId) : null
+        if (layout === shown) return
+        shown = layout
+        onShown?.(shown)
+        if (outputId && $currentWindow === null) shownSermonLayouts.update((a) => ({ ...a, [outputId]: shown }))
+    }
+
+    function getBoxes(id: SermonLayoutId, { boxes }: SermonTheme) {
+        const { title, subject, text } = getSermonLayout(id)
+        const normal = boxes || SERMON_BOXES
+        return { title: title || normal.title, subject: subject || normal.subject, text: id === "text" ? normal.text : text }
+    }
+
     onDestroy(() => {
         destroyed = true
+        visible = false
+        setShown()
         if (fontFace) document.fonts.delete(fontFace)
     })
 
@@ -78,12 +109,13 @@
     let shownKey = ""
     let lastPoint = 0
     let sweep = 0
-    $: if (ready && textElem && width) show(slide)
+    let shownLayout: SermonLayoutId = "text"
+    $: if (ready && textElem && width) show(slide, choice)
 
-    function show(slide: Slide["sermon"] | undefined) {
-        const key = JSON.stringify(slide || null)
+    function show(slide: Slide["sermon"] | undefined, choice: SermonLayoutChoice | undefined) {
+        const key = JSON.stringify([slide || null, choice || "text"])
         if (key === shownKey) return
-        const previous = shownKey ? JSON.parse(shownKey) : null
+        const previous = shownKey ? JSON.parse(shownKey)[0] : null
         shownKey = key
 
         try {
@@ -92,40 +124,44 @@
             console.error("Live Sermon animation failed, the normal slide is shown:", err)
             visible = false
         }
+        setShown()
+    }
+
+    function useLayout(id: SermonLayoutId) {
+        layoutId = shownLayout = id
+        boxes = getBoxes(id, theme)
+        camera = getSermonLayout(id).camera
     }
 
     function draw(slide: NonNullable<Slide["sermon"]>, previous: Slide["sermon"] | null): boolean {
         const elem = textElem!
         const animation = slide.animation!
 
+        const order = getLayoutOrder(choice, slide.chosen || slide.shot)
+
         if (animation.type === "art") {
             lastPoint = 0
             elem.innerHTML = ""
-            if (animation.sweep) sweep++
+            // a full camera can be chosen for a title slide as well
+            art = isTextLayout(order[0]) ? animation : null
+            useLayout(art ? "text" : order[0])
+            if (art) camera = undefined
+            if (art?.sweep && !still) sweep++
             return true
         }
 
-        // the cards stay, only the light moves
-        const before = previous?.animation
-        if (animation.type === "list" && before?.type === "list" && before.id === animation.id && elem.querySelector(".ls")) {
-            elem.querySelectorAll(".ls > .cd").forEach((card, i) => {
-                card.classList.toggle("g", i === animation.at)
-                card.classList.toggle("q", i !== animation.at)
-            })
-            return true
-        }
+        art = null
+        for (const id of order) {
+            const { text } = getBoxes(id, theme)
+            // only the camera, the title and the subject
+            if (text) {
+                elem.style.cssText = place(text)
+                if (!drawText(id, slide, previous)) continue
+            } else {
+                elem.innerHTML = ""
+            }
 
-        for (let form = 0; form < SERMON_FORMS; form++) {
-            const html = getSermonHtml(slide, form, lastPoint)
-            if (html === null) continue
-
-            elem.classList.add("measure")
-            elem.innerHTML = html
-            const fits = fitsInPlace(elem)
-            elem.classList.remove("measure")
-            if (!fits) continue
-
-            lastPoint = animation.type === "timeline" ? animation.at : 0
+            useLayout(id)
             return true
         }
 
@@ -135,13 +171,48 @@
         return false
     }
 
+    function drawText(id: SermonLayoutId, slide: NonNullable<Slide["sermon"]>, previous: Slide["sermon"] | null): boolean {
+        const elem = textElem!
+        const animation = slide.animation!
+
+        if (id === "line") return fill(elem, getLineHtml(slide))
+
+        // the cards stay, only the light moves
+        const before = previous?.animation
+        if (animation.type === "list" && before?.type === "list" && before.id === animation.id && id === shownLayout && elem.querySelector(".ls")) {
+            elem.querySelectorAll(".ls > .cd").forEach((card, i) => {
+                card.classList.toggle("g", i === animation.at)
+                card.classList.toggle("q", i !== animation.at)
+            })
+            return true
+        }
+
+        for (let form = 0; form < SERMON_FORMS; form++) {
+            const html = getSermonHtml(slide, form, lastPoint)
+            if (html === null || !fill(elem, html)) continue
+
+            lastPoint = animation.type === "timeline" ? animation.at : 0
+            return true
+        }
+
+        return false
+    }
+
+    function fill(elem: HTMLElement, html: string): boolean {
+        elem.classList.add("measure")
+        elem.innerHTML = html
+        const fits = fitsInPlace(elem)
+        elem.classList.remove("measure")
+        return fits
+    }
+
     $: colors = Object.entries(theme.colors || {})
         .map(([key, value]) => `--${key}:${value};`)
         .join("")
     const place = (box: number[]) => `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;${box[3] ? `height:${box[3]}px;` : ""}`
 </script>
 
-<div class="sermon" class:visible bind:clientWidth={width} data-sermon={visible ? animation?.type : "off"}>
+<div class="sermon" class:visible class:still bind:clientWidth={width} data-sermon={visible ? animation?.type : "off"}>
     {#if ready}
         <div class="page" style="{colors}transform: scale({width / 1920});font-family: '{fontName}';">
             <img class="full" src={src(theme.background)} alt="" />
@@ -165,7 +236,17 @@
                 {/each}
             {/key}
 
-            <div class="text" style={place(boxes.text)} bind:this={textElem} />
+            <div class="text" bind:this={textElem} />
+            {#if camera}
+                {@const box = getCameraBox(camera)}
+                <!-- the switcher puts the camera here -->
+                <div class="camera" style={place([box.left, box.top, box.width, box.height])}>
+                    <!-- never on a real output -->
+                    {#if (still || $currentWindow === null) && theme.cameras?.[camera.camera]}
+                        <img src={src(theme.cameras[camera.camera])} style="width: {1920 * camera.scale}px;left: {-camera.from[0] * camera.scale}px;top: {-camera.from[1] * camera.scale}px;" alt="" />
+                    {/if}
+                </div>
+            {/if}
         </div>
     {/if}
 </div>
@@ -232,7 +313,17 @@
             transform 7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s;
     }
     .corner {
-        transition: opacity 0.4s;
+        transition:
+            opacity 0.4s,
+            left 0.73s cubic-bezier(0.65, 0, 0.35, 1),
+            top 0.73s cubic-bezier(0.65, 0, 0.35, 1),
+            width 0.73s cubic-bezier(0.65, 0, 0.35, 1);
+    }
+    .camera {
+        position: absolute;
+        overflow: hidden;
+        outline: 5px solid var(--accent);
+        transition: all 0.73s cubic-bezier(0.65, 0, 0.35, 1);
     }
     .corner.off {
         opacity: 0;
@@ -305,6 +396,9 @@
         color: var(--on);
         clip-path: inset(0 100% 0 0);
         animation: sermon-wipe 0.8s 0.2s forwards;
+    }
+    .text :global(.key) {
+        color: var(--key);
     }
     .text :global(.dim) {
         color: var(--mute);
@@ -509,6 +603,13 @@
         background: var(--accent);
         color: var(--on);
         animation: sermon-arrive 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.05s both;
+    }
+
+    .still,
+    .still :global(*) {
+        animation-duration: 0s !important;
+        animation-delay: 0s !important;
+        transition: none !important;
     }
 
     .text:global(.measure) :global(*) {

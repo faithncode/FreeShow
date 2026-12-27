@@ -28,6 +28,7 @@
     import PdfOutput from "./layers/PdfOutput.svelte"
     import SceneMedia from "./layers/SceneMedia.svelte"
     import SermonLayer from "./layers/SermonLayer.svelte"
+    import { getLayoutChoice } from "./layers/sermonState"
     import SlideContent from "./layers/SlideContent.svelte"
     import RepaintTick from "./RepaintTick.svelte"
     import Window from "./Window.svelte"
@@ -419,7 +420,7 @@
 
     // LIVE SERMON
     // drawn over the normal slide, which stays under it if anything is wrong with the animation
-    $: sermon = currentOutput?.sermonAnimations && layers.includes("slide") && !sceneHideLayers ? $showsCache[actualSlide?.id || ""]?.sermon : undefined
+    $: sermon = currentOutput?.sermonMode && currentOutput.sermonMode !== "normal" && layers.includes("slide") && !sceneHideLayers ? $showsCache[actualSlide?.id || ""]?.sermon : undefined
 
     // CLEARING
     $: if (slide !== undefined || currentStyle || layers || sceneHideLayers !== undefined) updateSlide()
@@ -514,7 +515,7 @@
     {/if}
 
     {#if sermon && actualSlide}
-        <SermonLayer {sermon} slide={actualCurrentSlide?.sermon} />
+        <SermonLayer {sermon} slide={actualCurrentSlide?.sermon} choice={getLayoutChoice(currentOutput, actualSlide)} {outputId} />
     {/if}
 
     <!-- effects -->

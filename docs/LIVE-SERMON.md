@@ -5,8 +5,32 @@ One `.sermon` file holds the sermon presentation (the real PPTX) and the animati
 ## Use
 1. Import, **Live Sermon**, choose the `.sermon` file. Dropping the file on a project works as well.
 2. Read the report: how many slides are ready, how many are animated, and which ones are shown as normal slides.
-3. Settings, Outputs: turn on **Live Sermon animations** for the outputs that should be animated. It is off by default, so every other output shows the normal slides.
+3. Settings, Outputs: choose **Live Sermon** for the stream. Other outputs keep the normal slides.
 4. Click slides as usual.
+
+## Modes
+| Mode | What is shown |
+|---|---|
+| Normal slides | The PowerPoint slides |
+| Animated | The animations, with no place for a camera. Works with the normal overlay |
+| Animated with cameras | The animations around a camera. Needs the switcher to follow, see below |
+
+## Camera shots
+Every slide has a planned shot. Right-click a slide, **Camera shot**, to see all shots with that slide in them, and choose another. A shot without room for the text at full size cannot be chosen.
+
+## Control from outside
+REST (port 5506) and WebSocket (5505), when the API is on in Settings, Connection:
+
+| Action | Data | |
+|---|---|---|
+| `sermon_mode` | `mode`: `normal`, `animated` or `camera` | Changes the mode |
+| `sermon_layout` | `layout`: an id from `get_sermon_layouts`, or `auto` | Changes the shot of the slide that is shown. The next slide has its planned shot again |
+| `get_sermon_layout` | | The mode, the shot, and the camera box in pixels and in ATEM SuperSource numbers |
+| `get_sermon_layouts` | | All shots |
+
+Example: `curl -d '{"action":"sermon_layout","layout":"wide"}' -H 'Content-Type: application/json' http://127.0.0.1:5506`
+
+FreeShow does not talk to the switcher itself. A separate program reads `get_sermon_layout` and moves the camera, so a problem with the switcher never stops the slides.
 
 ## Fallback
 The slides come from the normal Sermon PPT import and stay editable. The animation is drawn over them, so the normal slide is always ready under it.
@@ -19,9 +43,7 @@ The slides come from the normal Sermon PPT import and stay editable. The animati
 | A slide is edited in FreeShow | That slide is shown as the normal slide, with the new words |
 | A picture cannot be loaded, or loading takes over 8 seconds | The normal slides are shown |
 | The text does not fit at full size | That slide is shown as the normal slide |
-| Something looks wrong during a service | Turn off **Live Sermon animations** for that output |
+| Something looks wrong during a service | Choose **Normal slides** |
 
 ## The file
 A zip with `sermon.json` and a flat `files` folder (`.pptx`, pictures, one font). Every file is listed with its size and SHA-256. It is only data: programs and web pages in it are ignored. See `src/common/sermonFile.ts`.
-
-Camera shots (`shot`) are kept with the slide, but FreeShow does not use them yet.
