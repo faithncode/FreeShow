@@ -22,11 +22,11 @@ Every slide has a planned shot. Right-click a slide, **Camera shot**, to see all
 For the person at the switcher, on a computer, tablet or phone on the same network. Turn on **Controller** in Settings, Connection, and open `http://<address of this computer>:5512/camera`.
 
 - It shows the slide that is on the stream, and that slide in every shot.
-- **Camera only** (keys 1 to 4): the slide goes away and the camera fills the screen. It stays until another shot is chosen, also when the operator goes on with the slides.
+- **Camera only** (keys 1 to 4): the slide goes away and the camera fills the screen. It stays until another shot is chosen, also over slides without animation. It ends with the sermon, and is not kept when FreeShow is closed.
 - Other shots are for the slide that is shown. Tick **Keep my shot for the next slides** to keep one.
 - **Planned shot** (key 0) goes back to the plan. **Back to normal** shows the normal slides and overlay.
 - The camera pictures are samples, not live.
-- It asks for a password. FreeShow makes one by itself: see Settings, Connection, ControlShow, where it can be changed. After five wrong tries everyone waits half a minute.
+- It asks for a password. FreeShow makes one by itself: see Settings, Connection, ControlShow, where it can be changed. After five wrong tries that device waits half a minute. Pictures of the output are only sent to devices that have given the password.
 
 ## Control from outside
 REST (port 5506) and WebSocket (5505), when the API is on in Settings, Connection:
@@ -43,13 +43,13 @@ Example: `curl -d '{"action":"sermon_layout","layout":"wide"}' -H 'Content-Type:
 FreeShow does not talk to the switcher itself. A separate program reads `get_sermon_layout` and moves the camera, so a problem with the switcher never stops the slides.
 
 ## Make a file
-For the designer: Import, the **+** next to Live Sermon.
+The design skill makes an animation for each point from the finished PPT and the PSD of the week, and gives a `.sermon` file. The designer looks through it: Import, the **+** next to Live Sermon.
 
-1. **Add** the finished PPT and the plain background (the picture without the subject). Reading takes about 15 seconds. The subject is cut out, and the colors come from the PPT.
-2. **Check**: every slide has a suggested animation and camera shot. Drag over words to highlight them, click where the second half starts, or choose another kind or shot. Enter means "this is right", the arrows move, Ctrl/Cmd+Z goes back.
-3. **Save** puts `Title YYYY-MM-DD.sermon` next to the PPT, never over another file.
+1. **Add** the `.sermon` file. (A PPT alone works as well: titles and verses are animated, points are normal slides. Add the plain background for shots with a camera.)
+2. **Check**: play every slide, choose another camera shot, or turn an animation off. Enter means "this is right", the arrows move, Ctrl/Cmd+Z goes back. For another animation, ask the skill for that slide.
+3. **Save** puts `Title YYYY-MM-DD.sermon` next to the file, never over another one, and lists what will be a normal slide.
 
-Wording is changed in the PPT: add it again, and all choices stay except for the changed slides. A `.sermon` file can be opened again the same way. Without the plain background there is no camera beside the text.
+Wording is changed in the PPT. Add the corrected PPT on the first step: slides with the same words keep their animation and shot, changed slides become normal slides and are marked.
 
 ## Fallback
 The slides come from the normal Sermon PPT import and stay editable. The animation is drawn over them, so the normal slide is always ready under it.
@@ -64,7 +64,9 @@ The slides come from the normal Sermon PPT import and stay editable. The animati
 | The font or a shared picture cannot be loaded, or loading takes over 8 seconds | The normal slides are shown, with a message. It is tried again 3 times |
 | One slide of a list is edited | All slides of that list are shown as normal slides |
 | The text does not fit at full size | That slide is shown as the normal slide |
+| An animation is made wrong: small or missing words, words of its own, or it does not start | That slide is shown as the normal slide |
+| An animation stops answering while it is shown | The normal slide is shown after about 5 seconds |
 | Something looks wrong during a service | Choose **Normal slides** |
 
 ## The file
-A zip with `sermon.json` and a flat `files` folder (`.pptx`, pictures, one font). Every file is listed with its size and SHA-256. It is only data: programs and web pages in it are ignored. See `src/common/sermonFile.ts`.
+A zip with `sermon.json` and a flat `files` folder (`.pptx`, pictures, one font, and a `.html` page for each animated point). Every file is listed with its size and SHA-256. Pages run in a locked frame without network, files or access to FreeShow, and are measured before they are shown (`src/common/sermonFrame.ts`). That stops mistakes, not bad intent: only import files from your own team. Files of version 1, without pages, still work. See `src/common/sermonFile.ts`.

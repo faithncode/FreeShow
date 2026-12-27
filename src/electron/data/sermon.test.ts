@@ -126,8 +126,35 @@ describe("saveSermonFile", () => {
         data.files[1].path = path.join(sources, "gone.jpg")
         vi.spyOn(console, "error").mockImplementation(() => {})
         const saved = await saveSermonFile(data)
-        expect(saved.error).toContain("bg.jpg")
+        expect(saved.error).toContain("could not be read")
         expect(fs.readdirSync(sources).some((a) => a.startsWith("Missing"))).toBe(false)
+    })
+
+    it("tells which animations will be off", async () => {
+        const data = get()
+        data.name = "Warn"
+        data.sermon.slides.push({ text: ["a", "b"], animation: { type: "html", file: "gone.html" } })
+        const saved = await saveSermonFile(data)
+        expect(saved.path).toBeTruthy()
+        expect(saved.warnings).toHaveLength(1)
+        expect(saved.warnings![0]).toContain("Slide 2")
+    })
+
+    it("does not pack a presentation that was changed after it was added", async () => {
+        const hash = createHash("sha256").update("slides").digest("hex")
+        expect((await saveSermonFile({ ...get(), name: "Hash", hash })).path).toBeTruthy()
+        expect((await saveSermonFile({ ...get(), name: "Old", hash: "other" })).error).toContain("Add it again")
+        expect(fs.readdirSync(sources).some((a) => a.startsWith("Old"))).toBe(false)
+    })
+
+    it("leaves out a camera picture that is gone", async () => {
+        const data: any = get()
+        data.name = "Camera"
+        data.sermon.theme.cameras = { "1": "cam.jpg" }
+        data.files.push({ name: "cam.jpg", path: path.join(sources, "gone.jpg"), optional: true })
+        const saved = await saveSermonFile(data)
+        expect(saved.warnings![0]).toContain("gone.jpg")
+        expect((await readSermonFile(saved.path!, imports)).warnings).toEqual([])
     })
 
     it("does not save what cannot be imported", async () => {

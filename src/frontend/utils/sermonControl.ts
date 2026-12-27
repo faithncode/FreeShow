@@ -4,7 +4,7 @@ import { CONTROLLER } from "../../types/Channels"
 import type { SermonControl } from "../../types/SermonControl"
 import { encodeFilePath } from "../components/helpers/media"
 import { _show } from "../components/helpers/shows"
-import { getLayoutChoice, getSermonOutputId, shownSermonLayouts } from "../components/output/layers/sermonState"
+import { getLayoutChoice, getSermonOutputId, isHeld, shownSermonLayouts } from "../components/output/layers/sermonState"
 import { outputs, serverData, showsCache } from "../stores"
 import { controllerGuard } from "./controllerAccess"
 
@@ -23,7 +23,7 @@ export function getSermonControl(): SermonControl {
         mode: output?.sermonMode || "normal",
         shown: get(shownSermonLayouts)[id] || null,
         choice: getLayoutChoice(output, out),
-        hold: output?.sermonLayout?.slide === "*",
+        hold: isHeld(output),
         showId: out?.id || "",
         name: show?.name || "",
         number: (out?.index ?? -1) + 1,
@@ -51,7 +51,7 @@ function changed() {
         const text = JSON.stringify(state)
         if (text === lastSent) return
         lastSent = text
-        const password = get(serverData)?.controller?.password || ""
+        const password = (get(serverData)?.controller?.password || "").trim()
         controllerGuard.list(password).forEach((id) => window.api.send(CONTROLLER, { id, channel: "SERMON", data: state }))
     }, 40)
 }

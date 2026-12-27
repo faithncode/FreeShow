@@ -40,7 +40,7 @@ export interface Output {
     style?: string
     wholeStanza?: boolean // show all the slides of a stanza as one
     sermonMode?: SermonMode // Live Sermon, empty is normal slides
-    sermonLayout?: { layout: SermonLayoutId; slide: string } // chosen for the slide that is shown, or "*" until it is changed
+    sermonLayout?: { layout: SermonLayoutId; slide: string } // chosen for the slide that is shown, or "*" and the show id until it is changed, never saved
     show?: any
     out?: OutData
 }

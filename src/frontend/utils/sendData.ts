@@ -42,6 +42,7 @@ export function client(id: Clients, msg: ClientMessage) {
             if (c[id]) delete c[id][msgId]
             return c
         })
+        if (id === CONTROLLER) controllerGuard.leave(msgId)
         console.info("SERVER: " + msgId + " disconnected")
 
         // stop output capture when the last mirror viewer disconnects

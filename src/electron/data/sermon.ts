@@ -10,6 +10,8 @@ import { compressToZip, decompressZipStream } from "./zip"
 // presentation: the same content as when importing a PowerPoint file
 export type SermonImport = { errors: string[]; warnings: string[]; sermon: SermonFile | null; folder: string; presentation: any }
 
+const getHash = (content: Buffer | string) => createHash("sha256").update(content).digest("hex")
+
 type Unpacked = { errors: string[]; warnings: string[]; sermon: SermonFile | null; newName: string }
 
 const DAMAGED = "The file is damaged or not complete. Copy it again and import it once more."
@@ -42,7 +44,7 @@ export async function openSermonSource(filePath: string, importsPath = getDataFo
 
     if (path.extname(filePath).toLowerCase() !== `.${SERMON_EXTENSION}`) {
         const presentation = await pptToShow(filePath).catch(() => null)
-        return presentation ? { name, path: filePath, presentation } : failed("The presentation could not be read.")
+        return presentation ? { name, path: filePath, hash: getHash(await readFile(filePath)), presentation } : failed("The presentation could not be read.")
     }
 
     return withTempFolder(filePath, failed(DAMAGED), async (temp) => {
@@ -55,7 +57,7 @@ export async function openSermonSource(filePath: string, importsPath = getDataFo
         await cp(filesFolder, folder, { recursive: true })
         const presentationPath = path.join(folder, sermon.presentation)
         const presentation = await pptToShow(presentationPath)
-        return presentation ? { name, path: presentationPath, presentation, sermon, folder } : failed("The presentation in the file could not be read.")
+        return presentation ? { name, path: presentationPath, hash: getHash(await readFile(presentationPath)), presentation, sermon, folder } : failed("The presentation in the file could not be read.")
     })
 }
 
@@ -90,26 +92,35 @@ async function unpack(filePath: string, filesFolder: string): Promise<Unpacked> 
     return { errors, warnings, sermon, newName: `${name}_${createHash("sha256").update(json).digest("hex").slice(0, 8)}` }
 }
 
-export async function saveSermonFile({ folder, name, sermon, files }: SermonSave): Promise<{ path?: string; error?: string }> {
+export async function saveSermonFile({ folder, name, sermon, files, hash }: SermonSave): Promise<{ path?: string; error?: string; warnings?: string[] }> {
     const entries: { name: string; content: Buffer }[] = []
     const info: SermonFile["files"] = {}
+    const warnings: string[] = []
 
     for (const file of files) {
         try {
             const content = file.path ? await readFile(file.path) : Buffer.from(file.data || "", "base64")
             if (!content.length) throw new Error("The file is empty")
+            if (hash && file.name === sermon.presentation && getHash(content) !== hash) return { error: "The presentation was changed after it was added. Add it again, and your choices stay." }
             entries.push({ name: `files/${file.name}`, content })
             info[file.name] = { size: content.length, sha256: createHash("sha256").update(content).digest("hex") }
         } catch (err) {
             console.error("Could not add to Live Sermon file:", file.name, err)
-            return { error: `This file could not be read: ${file.name}` }
+            // only for the previews
+            if (file.optional) {
+                warnings.push(`This picture was left out, as it could not be read: ${path.basename(file.path || file.name)}`)
+                continue
+            }
+            return { error: `This file could not be read: ${file.path || file.name}` }
         }
     }
 
     // the same check as when it is imported
-    const data: SermonFile = { ...sermon, format: SERMON_FORMAT, version: SERMON_VERSION, files: info }
-    const { errors } = checkSermon(data, new Set(Object.keys(info)))
-    if (errors.length) return { error: errors.join(" ") }
+    const data: SermonFile = { ...sermon, format: SERMON_FORMAT, version: sermon.slides.some((a) => a.animation?.type === "html") ? SERMON_VERSION : 1, files: info }
+    if (data.theme?.cameras) data.theme = { ...data.theme, cameras: Object.fromEntries(Object.entries(data.theme.cameras).filter(([, file]) => info[file])) }
+    const check = checkSermon(data, new Set(Object.keys(info)))
+    if (check.errors.length) return { error: check.errors.join(" ") }
+    warnings.push(...check.warnings)
 
     const safeName =
         name
@@ -124,7 +135,7 @@ export async function saveSermonFile({ folder, name, sermon, files }: SermonSave
 
     try {
         await compressToZip([{ name: "sermon.json", content: JSON.stringify(data) }, ...entries], filePath)
-        return { path: filePath }
+        return { path: filePath, warnings }
     } catch (err) {
         console.error("Could not save Live Sermon file:", err)
         return { error: "The file could not be saved in this folder." }

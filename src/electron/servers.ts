@@ -104,11 +104,19 @@ function createServerInstance(id: ServerName) {
     })
 }
 
+// connections that have given the password
+const controllersInside = new Set<string>()
+
 function registerIpcBridge(id: ServerName) {
     // SEND DATA FROM APP TO CLIENT (uses the current io instance via ioServers, so it survives server recreation)
     ipcMain.on(id, (_e: IpcMainEvent, msg: Message) => {
         const io = ioServers[id]
         if (!io) return
+        // the app checks the password, and tells it here
+        if (id === "CONTROLLER" && msg?.channel === "ACCESS" && msg.id) {
+            if (msg.data === "ok") controllersInside.add(msg.id)
+            else controllersInside.delete(msg.id)
+        }
         if (msg?.id) io.to(msg.id).emit(id, msg)
         else io.emit(id, msg)
     })
@@ -188,6 +196,14 @@ export function toServer(id: ServerName, msg: any) {
         responded[msg.data.id] = false
     }
 
+    if (id === "CONTROLLER") {
+        // pictures of the output only for who is in
+        if (msg.channel === "OUTPUT_FRAME") {
+            controllersInside.forEach((socketId) => ioServers[id]?.to(socketId).emit(id, msg))
+            return
+        }
+    }
+
     ioServers[id]?.emit(id, msg)
 }
 
@@ -215,7 +231,7 @@ export function toStageStreamSubscribers(msg: any) {
 
 function initialize(id: ServerName, socket: Socket) {
     const name: string = getOS(socket.handshake.headers["user-agent"] || "")
-    toApp(id, { channel: "CONNECTION", id: socket.id, data: { name } })
+    toApp(id, { channel: "CONNECTION", id: socket.id, data: { name, address: socket.handshake.address } })
     servers[id]!.connections[socket.id] = { name }
 
     // reset with new connection
@@ -226,6 +242,7 @@ function initialize(id: ServerName, socket: Socket) {
         if (msg.channel === "STREAM_DONE") {
             responded[msg.data.id] = true
         } else if (msg.channel === "OUTPUT_FRAME") {
+            if (id === "CONTROLLER" && !controllersInside.has(socket.id)) return
             const outputId = msg.data.outputId
             const window = OutputHelper.getOutput(outputId)?.window
             if (!window || window.isDestroyed()) return
@@ -253,6 +270,7 @@ function disconnect(id: ServerName, socket: Socket) {
     toApp(id, { channel: "DISCONNECT", id: socket.id })
     delete servers[id]!.connections[socket.id]
     if (id === "STAGE") delete stageStreamSubscribers[socket.id]
+    if (id === "CONTROLLER") controllersInside.delete(socket.id)
 }
 
 // https://stackoverflow.com/a/59706252

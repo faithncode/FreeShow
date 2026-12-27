@@ -3,7 +3,7 @@ import { getFirstActiveOutput, getFirstOutput, getOutputResolution } from "../co
 import { OutputHelper } from "../components/helpers/OutputHelper"
 import { clearAll, clearSlide } from "../components/output/clear"
 import { setSermonLayout, setSermonMode } from "../components/output/layers/sermonState"
-import { outputs, paintCache, serverData } from "../stores"
+import { connections, outputs, paintCache, serverData } from "../stores"
 import { draw, drawSettings, drawTool } from "./../stores"
 import { controllerGuard, newPassword } from "./controllerAccess"
 import { getSermonControl, sendSermonFile, startSermonControl } from "./sermonControl"
@@ -24,7 +24,7 @@ export const receiveCONTROLLER = {
         getControllerPassword()
     },
     ACCESS: ({ id, data }) => {
-        return { id, channel: "ACCESS", data: controllerGuard.enter(id, data, getControllerPassword()) }
+        return { id, channel: "ACCESS", data: controllerGuard.enter(id, data, getControllerPassword(), get(connections).CONTROLLER?.[id]?.address) }
     },
     // LIVE SERMON
     SERMON: ({ id }) => {
@@ -89,8 +89,8 @@ export const receiveCONTROLLER = {
 
         if (tool === "paint") paintCache.set([{ x: 0, y: 0, size: 0, color: "#ffffff" }])
     },
-    GET_OUTPUT_ID: () => {
-        return { channel: "GET_OUTPUT_ID", data: get(serverData)?.output_stream?.outputId || getFirstOutput()?.id }
+    GET_OUTPUT_ID: ({ id }) => {
+        return { id, channel: "GET_OUTPUT_ID", data: get(serverData)?.output_stream?.outputId || getFirstOutput()?.id }
     }
 }
 

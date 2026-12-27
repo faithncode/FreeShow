@@ -1,21 +1,22 @@
-<!-- The designer makes one Live Sermon file from a finished presentation: Add, Check, Save -->
+<!-- The designer looks through a Live Sermon file, changes shots, adds a corrected presentation and saves: Add, Check, Save -->
+<!-- The animations of the points are made by the design skill, not here -->
 
 <script lang="ts">
-    import { onDestroy, tick } from "svelte"
+    import { onDestroy, onMount, tick } from "svelte"
     import { getSermonColors } from "../../../../common/sermonColors"
-    import { SERMON_EXTENSION, type SermonSourceFile } from "../../../../common/sermonFile"
+    import { getAnimationFiles, SERMON_EXTENSION, type SermonSourceFile } from "../../../../common/sermonFile"
     import { isTextLayout, SERMON_LAYOUTS, type SermonLayoutId } from "../../../../common/sermonLayouts"
-    import { keepChoices, planShots, type DraftSlide } from "../../../../common/sermonSuggest"
+    import { PLANNED_SHOTS, planShots, type DraftSlide } from "../../../../common/sermonSuggest"
     import { Main } from "../../../../types/IPC/Main"
     import { requestMain, sendMain } from "../../../IPC/main"
     import { activePopup, special } from "../../../stores"
     import MaterialFilePicker from "../../inputs/MaterialFilePicker.svelte"
     import SermonPage from "../../output/layers/SermonPage.svelte"
-    import SlideOptions from "../../sermon/SlideOptions.svelte"
-    import { getFileUrl, getSaveData, makeDraft, openDraft, sermonDraft, type SermonDraft } from "../../sermon/sermonDraft"
+    import { correctDraft, getFileUrl, getSaveData, makeDraft, openDraft, sermonDraft, type SermonDraft } from "../../sermon/sermonDraft"
 
     const LONG = 120_000
-    const KIND: { [kind: string]: string } = { title: "Title", verse: "Verse", thought: "One thought", compare: "Two halves", timeline: "Ages", list: "List", normal: "Normal" }
+    const getKind = ({ animation, off }: DraftSlide) => (animation ? { art: "Title", verse: "Verse" }[animation.type as string] || "Animated" : off ? "Off" : "Normal")
+    const isPoint = (slide: DraftSlide) => !!slide.animation && slide.animation.type !== "art"
 
     let step: "add" | "check" | "save" = $sermonDraft ? "check" : "add"
     let working = ""
@@ -24,96 +25,101 @@
     let onlyCheck = false
     let shots = false
     let saved = ""
+    let warnings: string[] = []
 
     $: draft = $sermonDraft
     $: slides = draft?.slides || []
     $: left = slides.filter((a) => a.check).length
 
-    // the same object while the design is the same, so the pictures are not loaded for every change
+    // the same object while the design is the same, so the files are not loaded for every change
     let sermon: { theme: SermonDraft["theme"]; files: { [name: string]: { path: string } } } | null = null
     let designKey: any = null
     $: if (draft && (draft.theme !== designKey?.theme || draft.files !== designKey?.files)) {
         designKey = { theme: draft.theme, files: draft.files }
-        const used = new Set(draft.slides.flatMap(({ animation }) => (animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : [])))
-        const design = [draft.theme.background, draft.theme.font, draft.theme.subject, draft.theme.title, ...Object.values(draft.theme.cameras || {})]
-        sermon = {
-            theme: draft.theme,
-            files: Object.fromEntries(
-                Object.keys(draft.files)
-                    .filter((name) => used.has(name) || design.includes(name))
-                    .map((name) => [name, { path: name }])
-            )
-        }
+        sermon = { theme: draft.theme, files: Object.fromEntries(Object.keys(draft.files).map((name) => [name, { path: name }])) }
     }
     const getUrl = (name: string) => getFileUrl($sermonDraft?.files || {}, name)
 
     // ADD
 
     let source: SermonSourceFile | null = null
-    let sourcePath = ""
+    // made from a presentation only, so the plain background can be changed
+    let isNew = false
 
-    async function open(path: string) {
-        error = saved = ""
-        working = "Reading the presentation"
-        sourcePath = path
-        source = await new Promise<SermonSourceFile | null>((resolve) => requestMain(Main.OPEN_SERMON_SOURCE, { path }, (a) => resolve(a || null), LONG))
-        if (!source || source.error) {
-            working = ""
-            error = source?.error || "The file could not be read."
-            source = null
-            return
-        }
-
-        if (path.toLowerCase().endsWith(`.${SERMON_EXTENSION}`)) {
-            const opened = openDraft(source, path)
-            working = ""
-            if (opened) await start(opened)
-            else error = "This file has no animations, so there is nothing to change."
-            return
-        }
-        await make(draft && draft.slides.length ? draft : null)
+    async function read(path: string) {
+        error = ""
+        saved = ""
+        working = "Reading the file"
+        const answer = await new Promise<SermonSourceFile | null>((resolve) => requestMain(Main.OPEN_SERMON_SOURCE, { path }, (a) => resolve(a || null), LONG))
+        working = ""
+        if (answer && !answer.error) return answer
+        error = answer?.error || "The file could not be read."
+        return null
     }
 
-    async function make(before: SermonDraft | null, options: { plain?: string; accent?: string } = {}) {
-        if (!source) return
-        working = "Suggesting the animations"
-        const made = await makeDraft(source, { plain: options.plain ?? before?.plain ?? "", accent: options.accent ?? "" }).catch((err) => {
+    async function open(path: string) {
+        const isSermon = path.toLowerCase().endsWith(`.${SERMON_EXTENSION}`)
+        if (isSermon && draft) return (error = "A sermon is open. Save it and press Start over first.")
+
+        const opened = await read(path)
+        if (!opened) return
+        if (isSermon) {
+            const next = openDraft(opened, path)
+            if (!next) return (error = "This file has no animations, so there is nothing to look at.")
+            isNew = false
+            return start(next)
+        }
+
+        const made = await make(opened, "", "")
+        if (!made) return
+        if (!draft) {
+            source = opened
+            isNew = true
+            return start(made)
+        }
+        const corrected = correctDraft(draft, made)
+        if (!corrected) return (error = "This looks like another sermon. Nothing was changed. Save this one and press Start over first.")
+        if (isNew) source = opened
+        start(corrected)
+    }
+
+    async function make(from: SermonSourceFile, plain: string, accent: string) {
+        working = "Reading the slides"
+        const made = await makeDraft(from, { plain, accent }).catch((err) => {
             console.error(err)
             return null
         })
         working = ""
-        if (!made) {
-            error = "No slides could be read from this presentation."
-            return
-        }
-
-        if (before) {
-            made.slides = keepChoices(before.slides, made.slides)
-            // other shots are possible now
-            if (!before.theme.subject !== !made.theme.subject) made.slides = made.slides.map(({ shot: _shot, ...slide }) => slide)
-            made.title = before.title
-            made.date = before.date
-        }
-        await start(made)
+        if (!made) error = "No slides could be read from this presentation."
+        return made
     }
 
-    async function start(made: SermonDraft) {
-        history = []
-        index = Math.min(index, made.slides.length - 1)
-        waiting = made.slides.some((a) => a.animation && a.kind !== "title" && !a.shot)
-        if (waiting) working = "Planning the camera shots"
-        sermonDraft.set(made)
-    }
-
+    // only for a file that is made here, the design skill has added it to its files
     async function changePlain(path: string) {
-        if (!source) return
+        if (!source || !draft) return
         error = ""
-        await make(draft, { plain: path })
+        const made = await make(source, path, draft.accent)
+        if (!made || !draft) return
+        // shots without a camera were the only ones possible before
+        const hadCamera = !!draft.theme.subject
+        const before = draft.slides
+        const slides = made.slides.map((slide, i) => {
+            const old = before[i]
+            if (!old || JSON.stringify(old.text) !== JSON.stringify(slide.text)) return slide
+            const { shot, ...rest } = old
+            return { ...rest, animation: slide.animation && old.animation ? slide.animation : undefined, ...(shot && hadCamera ? { shot } : {}) } as DraftSlide
+        })
+        start({ ...made, title: draft.title, date: draft.date, slides })
     }
 
-    function changeAccent(accent: string) {
-        sermonDraft.update((a) => a && { ...a, accent, theme: { ...a.theme, colors: getSermonColors(a.ink, accent) } })
+    function start(next: SermonDraft) {
+        history = []
+        index = Math.max(0, Math.min(index, next.slides.length - 1))
+        sermonDraft.set(next)
+        checkPlan(next)
     }
+
+    const changeAccent = (accent: string) => sermonDraft.update((a) => a && { ...a, accent, theme: { ...a.theme, colors: getSermonColors(a.ink, accent) } })
 
     function changeCamera(camera: number, path: string) {
         special.update((a) => ({ ...a, sermonCameras: { ...(a.sermonCameras || {}), [camera]: path } }))
@@ -124,25 +130,39 @@
         })
     }
 
-    // SHOTS: measured with the page itself, so they are right on the stream as well
+    // SHOTS of verses: measured with the page itself, so they are right on the stream as well
 
     let waiting = false
     let probe: { slide: DraftSlide; shot: SermonLayoutId } | null = null
     let probeShown: string | null = null
     let destroyed = false
     onDestroy(() => (destroyed = true))
+    // the screen can be closed before the shots are planned
+    onMount(() => $sermonDraft && checkPlan($sermonDraft))
 
-    const PLANNED: SermonLayoutId[] = ["side", "sideL", "stand", "halfL", "half", "line"]
-    async function plan() {
-        if (!waiting || !$sermonDraft) return
+    const needsShot = (slide: DraftSlide) => slide.animation?.type === "verse" && !slide.shot
+    function checkPlan(next: SermonDraft) {
+        waiting = next.slides.some(needsShot)
+        if (waiting) working = "Planning the camera shots"
+    }
+
+    function planFailed() {
+        if (!waiting) return
         waiting = false
+        working = ""
+        error = "A picture or the font could not be loaded, so the camera shots are not planned."
+    }
 
+    let planning = false
+    async function plan() {
+        if (!waiting || planning || !$sermonDraft) return
+        planning = true
         const all = $sermonDraft.slides
         const room = new Set<string>()
         for (let i = 0; i < all.length; i++) {
-            if (!all[i].animation || all[i].kind === "title") continue
-            // the subject is still in the background, and text would cover it
-            for (const shot of $sermonDraft?.theme.subject ? PLANNED : []) {
+            // the subject is still in the background without a plain one, and a camera would cover it
+            if (!needsShot(all[i]) || !$sermonDraft?.theme.subject) continue
+            for (const shot of PLANNED_SHOTS) {
                 probe = { slide: all[i], shot }
                 await tick()
                 if (destroyed) return
@@ -151,26 +171,31 @@
             if (i % 6 === 0) await new Promise((r) => setTimeout(r))
         }
         probe = null
+        planning = waiting = false
         working = ""
 
-        const planned = planShots(all, (slide, shot) => room.has(`${all.findIndex((a) => a.text === slide.text)}_${shot}`))
-        sermonDraft.update((a) => a && { ...a, slides: a.slides.map((slide, i) => (slide.shot || !planned[i].shot ? slide : { ...slide, shot: planned[i].shot })) })
+        const planned = planShots(all, (i, shot) => room.has(`${i}_${shot}`))
+        sermonDraft.update((a) => a && { ...a, slides: a.slides.map((slide, i) => (needsShot(slide) && planned[i]?.shot ? { ...slide, shot: planned[i].shot } : slide)) })
     }
 
     // CHECK
 
     let history: DraftSlide[][] = []
-    function change(next: DraftSlide[]) {
+    function change(changed: Partial<DraftSlide>) {
         history = [...history.slice(-60), slides]
         saved = ""
-        sermonDraft.update((a) => a && { ...a, slides: next })
+        sermonDraft.update((a) => a && { ...a, slides: a.slides.map((slide, i) => (i === index ? { ...slide, ...changed } : slide)) })
     }
     function undo() {
         const before = history.pop()
         if (!before) return
         history = history
+        saved = ""
         sermonDraft.update((a) => a && { ...a, slides: before })
     }
+
+    const turnOff = () => change({ off: current.animation, animation: undefined })
+    const turnOn = () => change({ animation: current.off, off: undefined })
 
     $: visible = slides.map((slide, i) => ({ slide, i })).filter(({ slide, i }) => !onlyCheck || slide.check || i === index)
 
@@ -180,20 +205,20 @@
         tick().then(() => document.querySelector(".make .item.active")?.scrollIntoView({ block: "nearest" }))
     }
     function move(by: number) {
-        const at = visible.findIndex((a) => a.i === index)
-        const next = visible[at + by]
+        const next = visible[visible.findIndex((a) => a.i === index) + by]
         if (next) select(next.i)
     }
     function right() {
-        if (slides[index].check) change(slides.map((a, i) => (i === index ? { ...a, check: false } : a)))
+        if (slides[index].check) change({ check: false })
         const next = slides.findIndex((a, i) => i > index && (!onlyCheck || a.check))
         if (next >= 0) select(next)
     }
 
     function keydown(e: KeyboardEvent) {
-        if (step !== "check" || !draft) return
+        if (step !== "check" || !draft || working) return
         if ((e.target as HTMLElement)?.closest("input, select, textarea")) return
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") undo()
+        else if (e.metaKey || e.ctrlKey || e.altKey) return
         else if (e.key === "ArrowDown" || e.key === "ArrowRight") move(1)
         else if (e.key === "ArrowUp" || e.key === "ArrowLeft") move(-1)
         else if (e.key === "Enter" && !(e.target as HTMLElement)?.closest("button:not(.item)")) right()
@@ -202,30 +227,38 @@
         e.stopPropagation()
     }
 
-    // played again when something is changed
+    // played again when the slide or its shot is changed
     $: current = slides[index]
     $: preview = current?.animation ? { text: current.text, animation: current.animation, shot: current.shot } : null
+    $: hasCamera = !!draft?.theme.subject
 
     let shown: { [shot: string]: string | null } = {}
     $: if (index !== undefined) shown = {}
-    const shotIds = (Object.keys(SERMON_LAYOUTS) as SermonLayoutId[]).filter((id) => isTextLayout(id))
-    $: possibleShots = shotIds.filter((id) => id === "text" || draft?.theme.subject)
+    $: shotIds = (Object.keys(SERMON_LAYOUTS) as SermonLayoutId[]).filter((id) => isTextLayout(id) && (id === "text" || hasCamera))
 
     function chooseShot(shot: SermonLayoutId) {
-        change(slides.map((a, i) => (i === index ? { ...a, shot } : a)))
+        change({ shot })
         shots = false
     }
 
     // SAVE
 
+    const edit = (changed: Partial<SermonDraft>) => {
+        saved = ""
+        sermonDraft.update((a) => a && { ...a, ...changed })
+    }
+
     async function save() {
         if (!draft) return
-        error = saved = ""
+        error = ""
+        saved = ""
+        warnings = []
         working = "Saving"
         const result: any = await new Promise((resolve) => requestMain(Main.SAVE_SERMON, getSaveData($sermonDraft!), (a) => resolve(a), LONG))
         working = ""
-        if (result?.path) saved = result.path
-        else error = result?.error || "The file could not be saved."
+        if (!result?.path) return (error = result?.error || "The file could not be saved.")
+        saved = result.path
+        warnings = result.warnings || []
     }
 
     function tryIt() {
@@ -233,10 +266,17 @@
         activePopup.set(null)
     }
 
+    let asking = false
     function startOver() {
+        if (!saved && !asking) {
+            asking = true
+            return
+        }
+        asking = false
         sermonDraft.set(null)
-        source = null
-        sourcePath = error = saved = ""
+        sermon = designKey = source = null
+        error = ""
+        saved = ""
         index = 0
         history = []
         step = "add"
@@ -245,6 +285,7 @@
     $: animated = slides.filter((a) => a.animation).length
     $: fileName = draft ? `${draft.title} ${draft.date}.${SERMON_EXTENSION}` : ""
     $: cameras = $special.sermonCameras || {}
+    $: used = draft ? getAnimationFiles({ theme: draft.theme, slides }).length : 0
 </script>
 
 <svelte:window on:keydown|capture={keydown} />
@@ -266,30 +307,40 @@
     {#if step === "add"}
         <section class="add">
             <div>
-                <MaterialFilePicker label="Presentation, or a file made before" value={sourcePath || draft?.presentation || ""} filter={{ name: "Presentation", extensions: ["pptx", SERMON_EXTENSION] }} on:change={(e) => e.detail && open(e.detail)} disabled={!!working} />
-                <MaterialFilePicker label="Plain background, without the subject" value={draft?.plain || ""} filter={{ name: "Picture", extensions: ["jpg", "jpeg", "png"] }} on:change={(e) => e.detail && changePlain(e.detail)} disabled={!source || !!working} />
-                <p class="help">With the plain background the subject is cut out, so it can stand beside the camera. Without it the slides are animated as well, but without a camera beside the text.</p>
-                {#if draft?.message}<p class="note error">{draft.message}</p>{/if}
+                <MaterialFilePicker label={draft ? "Corrected presentation" : "Live Sermon file, or a presentation"} value={draft?.presentation || ""} filter={{ name: "Sermon", extensions: draft ? ["pptx"] : [SERMON_EXTENSION, "pptx"] }} on:change={(e) => e.detail && open(e.detail)} disabled={!!working} />
+                <p class="help">{draft ? "Slides with the same words keep their animation and shot. Changed slides become normal slides, and you can see them in Check." : "Open the file from the design skill. A presentation alone has animated titles and verses, and its points are normal slides."}</p>
 
-                {#if draft}
-                    <label class="color">Main color <input type="color" value={draft.accent.slice(0, 7)} on:change={(e) => changeAccent(e.currentTarget.value)} /></label>
+                {#if isNew}
+                    <MaterialFilePicker label="Plain background, without the subject" value={draft?.plain || ""} filter={{ name: "Picture", extensions: ["jpg", "jpeg", "png"] }} on:change={(e) => e.detail && changePlain(e.detail)} disabled={!source || !!working} />
+                    {#if draft?.message}<p class="note error">{draft.message}</p>{/if}
+                {/if}
+                {#if draft && isNew}
+                    <label class="color">Main color <input type="color" value={draft.accent.slice(0, 7)} disabled={!!working} on:change={(e) => changeAccent(e.currentTarget.value)} /></label>
                 {/if}
 
                 <h3>Camera pictures</h3>
                 <p class="help">Only for the previews. Add them once, they are kept for the next time.</p>
                 <div class="cameras">
                     {#each [1, 2, 3, 4] as camera}
-                        <MaterialFilePicker label="Camera {camera}" value={cameras[camera] || ""} filter={{ name: "Picture", extensions: ["jpg", "jpeg", "png", "webp"] }} on:change={(e) => e.detail && changeCamera(camera, e.detail)} />
+                        <MaterialFilePicker label="Camera {camera}" value={cameras[camera] || ""} filter={{ name: "Picture", extensions: ["jpg", "jpeg", "png", "webp"] }} on:change={(e) => e.detail && changeCamera(camera, e.detail)} disabled={!!working} />
                     {/each}
                 </div>
             </div>
 
             <div>
                 {#if draft && sermon && !working}
-                    <div class="preview"><SermonPage {sermon} slide={slides.find((a) => a.kind !== "title" && a.animation)} choice="auto" samples {getUrl} /></div>
-                    <p class="help">{slides.length} slides, {animated} animated.</p>
-                    <button class="main" on:click={() => (step = "check")}>Check the slides</button>
-                    <button on:click={startOver}>Start over</button>
+                    <div class="preview"><SermonPage {sermon} slide={slides.find(isPoint)} choice="auto" samples {getUrl} /></div>
+                    <p class="help">{draft.title}: {slides.length} slides, {animated} animated.</p>
+                    <div class="actions">
+                        {#if asking}
+                            <span>This sermon has not been saved. Start over?</span>
+                            <button on:click={startOver}>Yes, start over</button>
+                            <button on:click={() => (asking = false)}>No</button>
+                        {:else}
+                            <button class="main first" on:click={() => (step = "check")}>Check the slides</button>
+                            <button on:click={startOver}>Start over</button>
+                        {/if}
+                    </div>
                 {/if}
             </div>
         </section>
@@ -301,27 +352,29 @@
                     {#each visible as { slide, i } (i)}
                         <button class="item" class:active={i === index} on:click={() => select(i)}>
                             <b>{i + 1}</b>
-                            <span>{slide.text[0] || (slide.kind === "title" ? "Title pictures" : "Picture")}</span>
-                            <small class:todo={slide.check}>{slide.check ? "Check" : KIND[slide.kind]}</small>
+                            <span>{slide.text[0] || (getKind(slide) === "Title" ? "Title pictures" : "Picture")}</span>
+                            <small class:todo={slide.check}>{slide.check ? "Check" : getKind(slide)}</small>
                         </button>
                     {/each}
                 </div>
             </div>
 
             <div class="middle">
-                {#if shots}
+                {#if shots && preview}
                     <div class="shots">
-                        {#each possibleShots as id (id)}
+                        {#each shotIds as id (id)}
                             {@const full = id in shown && shown[id] !== null && shown[id] !== id}
                             <button class="card" class:active={current.shot === id} disabled={full} on:click={() => chooseShot(id)}>
-                                <div class="preview"><SermonPage {sermon} slide={preview || undefined} choice={id} still {getUrl} onShown={(layout) => (shown = { ...shown, [id]: layout })} /></div>
+                                <div class="preview"><SermonPage {sermon} slide={preview} choice={id} still {getUrl} onShown={(layout) => (shown = { ...shown, [id]: layout })} /></div>
                                 {SERMON_LAYOUTS[id].name}{#if full}<small>No room for the text</small>{/if}
                             </button>
                         {/each}
                     </div>
                 {:else}
                     <div class="preview">
-                        {#if preview}<SermonPage {sermon} slide={preview} choice="auto" samples {getUrl} />{:else}<p>Normal slide</p>{/if}
+                        {#if preview}
+                            {#key index}<SermonPage {sermon} slide={preview} choice="auto" samples {getUrl} />{/key}
+                        {:else}<p>Normal slide</p>{/if}
                     </div>
                 {/if}
                 <div class="actions">
@@ -333,30 +386,50 @@
             </div>
 
             <div class="options">
-                {#key index}
-                    <SlideOptions {slides} {index} {change} chooseShot={() => (shots = !shots)} />
-                {/key}
+                {#if isPoint(current)}
+                    <h3>Camera shot</h3>
+                    <button class="shot" on:click={() => (shots = !shots)}>{SERMON_LAYOUTS[current.shot || "side"]?.name || "No camera"}<span>{shots ? "Back" : "Change"}</span></button>
+                {/if}
+                {#if current.animation}
+                    <h3>Animation</h3>
+                    <button on:click={turnOff}>Turn off for this slide</button>
+                {:else if current.off}
+                    <h3>Animation</h3>
+                    <p class="help">Turned off. The slide of the presentation is shown.</p>
+                    <button on:click={turnOn}>Turn on again</button>
+                {:else}
+                    <p class="help">
+                        The slide of the presentation is shown, without animation.{#if current.text[0]}
+                            The design skill can make one for it.{/if}
+                    </p>
+                {/if}
+                {#each current.text as text}{#if text}<p class="words">{text}</p>{/if}{/each}
             </div>
         </section>
     {:else if step === "save" && draft}
         <section class="save">
-            <label>Title <input value={draft.title} on:input={(e) => sermonDraft.update((a) => a && { ...a, title: e.currentTarget.value })} /></label>
-            <label>Date of the service <input type="date" value={draft.date} on:input={(e) => sermonDraft.update((a) => a && { ...a, date: e.currentTarget.value })} /></label>
-            <p>{slides.length} slides: {animated} animated, {slides.length - animated} shown as normal slides.</p>
+            <label>Title <input value={draft.title} on:input={(e) => edit({ title: e.currentTarget.value })} /></label>
+            <label>Date of the service <input type="date" value={draft.date} on:input={(e) => edit({ date: e.currentTarget.value })} /></label>
+            <p>{slides.length} slides: {animated} animated, {slides.length - animated} shown as normal slides. {used} files.</p>
             {#if left}<p class="note">{left === 1 ? "1 slide has" : `${left} slides have`} not been checked yet. You can still save.</p>{/if}
-            <p class="help">Saved as <b>{fileName}</b> in the folder of the presentation. If it is there already, it becomes v2.</p>
+            <p class="help">Saved as <b>{fileName}</b> in {draft.folder}. If it is there already, it becomes v2.</p>
             <button class="main" disabled={!draft.title.trim() || !!working} on:click={save}>Save file</button>
             {#if saved}
                 <p class="note good" role="status">Saved: {saved}</p>
+                {#if warnings.length}
+                    <p class="note">
+                        Please look at this:<br />{#each warnings as warning}{warning}<br />{/each}
+                    </p>
+                {/if}
                 <button on:click={tryIt}>Try it in FreeShow</button>
             {/if}
         </section>
     {/if}
 
-    {#if sermon}
+    {#if sermon && waiting}
         <div class="measuring" aria-hidden="true">
             {#key sermon}
-                <SermonPage {sermon} slide={probe?.slide} choice={probe?.shot} still {getUrl} onShown={(layout) => (probeShown = layout)} onReady={plan} />
+                <SermonPage {sermon} slide={probe?.slide} choice={probe?.shot} still {getUrl} onShown={(layout) => (probeShown = layout)} onReady={plan} onFailed={planFailed} />
             {/key}
         </div>
     {/if}
@@ -549,13 +622,33 @@
     .actions {
         margin-top: 14px;
     }
-    .actions .main {
+    .actions .main:not(.first) {
         margin-inline-start: auto;
     }
     .shots {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
         gap: 10px;
+    }
+    .shot {
+        display: flex;
+        justify-content: space-between;
+        width: 100%;
+    }
+    .shot span {
+        opacity: 0.6;
+    }
+    .options h3:first-child {
+        margin-top: 0;
+    }
+    .options h3 {
+        margin-bottom: 8px;
+    }
+    .words {
+        margin-top: 18px;
+        line-height: 1.5;
+        white-space: normal;
+        opacity: 0.8;
     }
     .card {
         padding: 6px 6px 9px;

@@ -1,7 +1,7 @@
 import { get, writable } from "svelte/store"
 import { getSermonColors } from "../../../common/sermonColors"
-import { decodeText, SERMON_BOXES, type SermonArt, type SermonSourceFile, type SermonTheme } from "../../../common/sermonFile"
-import { suggestSlides, type DraftSlide, type SourceSlide } from "../../../common/sermonSuggest"
+import { decodeText, getAnimationFiles, SERMON_BOXES, type SermonArt, type SermonSourceFile, type SermonTheme } from "../../../common/sermonFile"
+import { getSameShare, keepChoices, suggestSlides, type DraftSlide, type SourceSlide } from "../../../common/sermonSuggest"
 import type { Show } from "../../../types/Show"
 import { convertPowerpoint } from "../../converters/powerpoint/powerpointImporter"
 import { compositeBackgroundOnly, parseItemPosition } from "../../converters/powerpoint/powerpointCompositor"
@@ -13,7 +13,9 @@ export type DraftFile = { path?: string; data?: string }
 export type SermonDraft = {
     title: string
     date: string
+    preacher?: string
     presentation: string // path
+    hash: string // of the presentation when it was read
     folder: string // to save in
     plain: string // path
     ink: string
@@ -34,7 +36,7 @@ const clean = (text: string) => decodeText(text).replace(/\s+/g, " ").trim()
 export function getFileUrl(files: SermonDraft["files"], name: string): string {
     const file = files[name]
     if (file?.path) return encodeFilePath(file.path)
-    const type = name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : "font/ttf"
+    const type = name.endsWith(".jpg") ? "image/jpeg" : name.endsWith(".png") ? "image/png" : name.endsWith(".html") ? "text/html" : "font/ttf"
     return file?.data ? `data:${type};base64,${file.data}` : ""
 }
 
@@ -179,21 +181,23 @@ export async function makeDraft(source: SermonSourceFile, options: { plain: stri
     theme.colors = getSermonColors(ink, accent)
 
     const folder = source.path.slice(0, Math.max(source.path.lastIndexOf("/"), source.path.lastIndexOf("\\")))
-    return { title: source.name, date: nextSunday(), presentation: source.path, folder, plain: options.plain, ink, accent, message, theme, files, slides: suggestSlides(sources) }
+    return { title: source.name, date: nextSunday(), presentation: source.path, hash: source.hash || "", folder, plain: options.plain, ink, accent, message, theme, files, slides: suggestSlides(sources) }
 }
 
 // a file that was made before: everything that was chosen is in it
-export function openDraft({ sermon, folder, path }: SermonSourceFile, savedPath: string): SermonDraft | null {
+export function openDraft({ sermon, folder, path, hash }: SermonSourceFile, savedPath: string): SermonDraft | null {
     if (!sermon?.theme || !folder || !path) return null
 
-    const names = [sermon.theme.background, sermon.theme.font, sermon.theme.subject, sermon.theme.title, ...Object.values(sermon.theme.cameras || {}), ...sermon.slides.flatMap(({ animation }) => (animation?.type === "art" ? [animation.scene, ...animation.art.map((a) => a.file)] : []))]
-    const files = Object.fromEntries(names.filter(Boolean).map((name) => [name, { path: `${folder.replace(/\\/g, "/")}/${name}` }]))
-    const slides = sermon.slides.map((slide): DraftSlide => ({ ...slide, kind: slide.animation ? (slide.animation.type === "art" ? "title" : slide.animation.type) : "normal", check: false }))
+    const names = getAnimationFiles(sermon)
+    const files = Object.fromEntries(names.map((name) => [name, { path: `${folder.replace(/\\/g, "/")}/${name}` }]))
+    const slides = sermon.slides.map((slide): DraftSlide => ({ ...slide, check: false }))
 
     return {
         title: sermon.title,
+        preacher: sermon.preacher,
         date: sermon.date || nextSunday(),
         presentation: path,
+        hash: hash || "",
         folder: savedPath.slice(0, Math.max(savedPath.lastIndexOf("/"), savedPath.lastIndexOf("\\"))),
         plain: "",
         ink: sermon.theme.colors?.ink || "",
@@ -203,6 +207,15 @@ export function openDraft({ sermon, folder, path }: SermonSourceFile, savedPath:
         files,
         slides
     }
+}
+
+// a corrected presentation keeps the design and all choices, null: this is another sermon
+export function correctDraft(before: SermonDraft, made: SermonDraft): SermonDraft | null {
+    if (getSameShare(before.slides, made.slides) < 0.5) return null
+    // the title pictures come from the file that is open
+    const titles = before.slides.filter((a) => a.animation?.type === "art")
+    const slides = keepChoices(before.slides, made.slides).map((a) => (a.animation?.type === "art" && !before.files[a.animation.scene] ? { ...a, animation: titles[0]?.animation } : a))
+    return { ...before, presentation: made.presentation, hash: made.hash, folder: before.folder, slides }
 }
 
 function getUnion(boxes: number[][]): [number, number, number, number] {
@@ -235,14 +248,14 @@ export function nextSunday(from = new Date()) {
 
 // only what the slides use
 export function getSaveData(draft: SermonDraft) {
-    const slides = draft.slides.map(({ kind: _kind, check: _check, chosen: _chosen, ...slide }: any) => slide)
-    const used = new Set<string>([draft.theme.background, draft.theme.font, draft.theme.subject, draft.theme.title, ...Object.values(draft.theme.cameras || {})].filter(Boolean) as string[])
-    slides.forEach(({ animation }) => animation?.type === "art" && [animation.scene, ...animation.art.map((a: SermonArt) => a.file)].forEach((name) => used.add(name)))
+    const slides = draft.slides.map(({ check: _check, off: _off, chosen: _chosen, ...slide }: any) => slide)
+    const cameras = Object.values(draft.theme.cameras || {})
 
     return {
         folder: draft.folder,
         name: `${draft.title} ${draft.date}`.trim(),
-        sermon: { title: draft.title, date: draft.date, presentation: "slides.pptx", theme: draft.theme, slides },
-        files: [{ name: "slides.pptx", path: draft.presentation }, ...[...used].map((name) => ({ name, ...draft.files[name] }))]
+        hash: draft.hash,
+        sermon: { title: draft.title, ...(draft.preacher ? { preacher: draft.preacher } : {}), date: draft.date, presentation: "slides.pptx", theme: draft.theme, slides },
+        files: [{ name: "slides.pptx", path: draft.presentation }, ...getAnimationFiles({ theme: draft.theme, slides }).map((name) => ({ name, ...draft.files[name], ...(cameras.includes(name) ? { optional: true } : {}) }))]
     }
 }

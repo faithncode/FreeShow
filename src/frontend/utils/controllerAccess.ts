@@ -6,7 +6,7 @@ const WAIT = 30_000
 export class AccessGuard {
     // the password each connection has given, so a changed password is asked for again
     private entered = new Map<string, string>()
-    private wrong: number[] = []
+    private wrong = new Map<string, number[]>()
 
     isIn(id: string, password: string) {
         return !!password && this.entered.get(id) === password
@@ -16,13 +16,14 @@ export class AccessGuard {
         return [...this.entered.keys()].filter((id) => this.isIn(id, password))
     }
 
-    enter(id: string, given: unknown, password: string, now = Date.now()): "ok" | "wrong" | "wait" {
-        this.wrong = this.wrong.filter((time) => now - time < WAIT)
-        // for all connections together, as a new connection is free
-        if (this.wrong.length >= TRIES) return "wait"
+    // from: the address of the computer, so somebody who guesses can not keep the others out
+    enter(id: string, given: unknown, password: string, from = "", now = Date.now()): "ok" | "wrong" | "wait" {
+        const wrong = (this.wrong.get(from) || []).filter((time) => now - time < WAIT)
+        this.wrong.set(from, wrong)
+        if (wrong.length >= TRIES) return "wait"
 
         if (!password || typeof given !== "string" || given.trim() !== password) {
-            this.wrong.push(now)
+            wrong.push(now)
             return "wrong"
         }
 

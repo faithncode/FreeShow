@@ -23,7 +23,11 @@
 
     export let socket: Socket
     const send = (channel: string, data: any = null) => socket.emit("CONTROLLER", { channel, data })
-    const lost = () => (connected = false)
+    const lost = () => {
+        connected = false
+        // these answers do not come any more
+        Object.values(waiting).forEach((done) => done(""))
+    }
     socket.on("disconnect", lost)
     send("SERMON")
 
@@ -88,6 +92,8 @@
     $: isTitle = slide?.animation?.type === "art"
     $: ready = connected && isCamera && !!slide && !!sermon
     $: planned = slide?.chosen || (isTitle ? "" : slide?.shot || "side")
+    // a camera alone also works over a normal slide
+    $: cameraReady = connected && isCamera && !!sermon && !!state?.number
     $: slideShots = [...full, ...(isTitle ? [] : withText)]
     $: current = state?.choice || "auto"
     $: title = getTitle(state)
@@ -99,7 +105,7 @@
     }
 
     function choose(layout: SermonLayoutId | "auto") {
-        if (!ready) return
+        if (layout === "auto" || layouts[layout].plain ? !cameraReady : !ready) return
         if (layout !== "auto" && noRoom(layout, shown)) return
         send("SERMON_LAYOUT", { layout, hold: layout === "auto" ? undefined : keep || !!layouts[layout].plain })
     }
@@ -127,21 +133,21 @@
     {:else if state && !isCamera}
         <p class="note" role="status">The stream shows the normal slides and overlay.</p>
     {:else if state && !slide}
-        <p class="note" role="status">{state.number ? "This slide has no animation. The normal slide is shown." : "No slide is shown."}</p>
+        <p class="note" role="status">{state.number ? `This slide has no animation. ${state.hold ? "Your camera stays on." : "The normal slide is shown."}` : "No slide is shown."}</p>
     {/if}
 
     <section class="top">
         <div class="preview big">
-            {#if sermon && slide && isCamera}
-                <SermonPage {sermon} {slide} choice={current} samples {getUrl} />
+            {#if sermon && isCamera}
+                <SermonPage {sermon} slide={slide || undefined} choice={current} samples {getUrl} />
             {/if}
         </div>
 
         <div class="side">
             <p class="shot" aria-live="polite">{title || "No shot"}</p>
-            <p class="info">{!ready ? "" : current === "auto" ? "Planned for this slide" : state?.hold ? "Stays until you change it" : "Only for this slide"}</p>
+            <p class="info">{!cameraReady ? "" : current === "auto" ? "Planned for this slide" : state?.hold ? "Stays until you change it" : "Only for this slide"}</p>
 
-            <button class="planned" class:active={ready && current === "auto"} disabled={!ready} on:click={() => choose("auto")}>
+            <button class="planned" class:active={cameraReady && current === "auto"} disabled={!cameraReady} on:click={() => choose("auto")}>
                 Planned shot
                 <small>{planned ? layouts[planned]?.name || "" : "Title slide"}</small>
             </button>
@@ -149,7 +155,7 @@
             <h2>Camera only</h2>
             <div class="cameras">
                 {#each plain as id, i}
-                    <button class="card" class:active={ready && current === id} disabled={!ready} on:click={() => choose(id)}>
+                    <button class="card" class:active={cameraReady && current === id} disabled={!cameraReady} on:click={() => choose(id)}>
                         <span class="preview">
                             {#if sermon?.theme.cameras?.[i + 1]}
                                 {#await getUrl(sermon.theme.cameras[i + 1]) then url}<img src={url} alt="" />{:catch}<i />{/await}

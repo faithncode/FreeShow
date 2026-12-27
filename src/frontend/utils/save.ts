@@ -154,6 +154,7 @@ export function save(closeWhenFinished = false, customTriggers: SaveActions = {}
     Object.values(sanitizedOutputs).forEach((out: any) => {
         if (out.webrtcData) out.webrtcData.streaming = false
         if (out.rtmpData) out.rtmpData.streaming = false
+        delete out.sermonLayout
     })
 
     const settings: { [key in SaveListSettings]: any } = {

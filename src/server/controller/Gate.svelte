@@ -41,6 +41,9 @@
         entered = false
         asking = true
         message = msg.data === "wait" ? "Too many wrong tries. Wait half a minute." : password || localStorage.getItem(KEY) ? "Wrong password." : ""
+        // the saved password is tried again after the wait
+        const saved = localStorage.getItem(KEY)
+        if (msg.data === "wait" && saved && !password) setTimeout(() => !entered && !password && enter(saved), 31_000)
         if (msg.data === "wrong") localStorage.removeItem(KEY)
         password = ""
     })

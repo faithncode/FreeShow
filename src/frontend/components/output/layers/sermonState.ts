@@ -12,11 +12,15 @@ const getOutputIds = (outputId?: string) =>
         .filter(([id, output]) => output.enabled && !output.stageOutput && output.sermonMode && (!outputId || id === outputId))
         .map(([id]) => id)
 
+// a camera that stays, for all slides of one show
+const getHoldKey = (slide: OutSlide | null | undefined) => `*${slide?.id || ""}`
+export const isHeld = (output: Output | undefined) => !!output?.sermonLayout?.slide.startsWith("*")
+
 const getSlideKey = (slide: OutSlide | null | undefined) => (slide ? `${slide.id}_${slide.layout}_${slide.index}` : "")
 
 export function getLayoutChoice(output: Output | undefined, slide: OutSlide | null | undefined): SermonLayoutChoice {
     if (output?.sermonMode !== "camera") return "text"
-    return output.sermonLayout && ["*", getSlideKey(slide)].includes(output.sermonLayout.slide) ? output.sermonLayout.layout : "auto"
+    return output.sermonLayout && [getHoldKey(slide), getSlideKey(slide)].includes(output.sermonLayout.slide) ? output.sermonLayout.layout : "auto"
 }
 
 export function setSermonMode({ mode, outputId }: { mode?: SermonMode; outputId?: string }) {
@@ -26,7 +30,10 @@ export function setSermonMode({ mode, outputId }: { mode?: SermonMode; outputId?
     if (!ids.length) return { error: "Set Live Sermon for an output in Settings, Outputs first" }
 
     outputs.update((a) => {
-        ids.forEach((id) => (a[id].sermonMode = mode))
+        ids.forEach((id) => {
+            if (a[id].sermonMode !== mode) delete a[id].sermonLayout
+            a[id].sermonMode = mode
+        })
         return a
     })
     return { mode, outputs: ids }
@@ -44,7 +51,7 @@ export function setSermonLayout({ layout, hold, outputId }: { layout?: string; h
     outputs.update((a) => {
         ids.forEach((id) => {
             if (layout === "auto") delete a[id].sermonLayout
-            else a[id].sermonLayout = { layout, slide: (hold ?? getSermonLayout(layout).plain) ? "*" : getSlideKey(a[id].out?.slide) }
+            else a[id].sermonLayout = { layout, slide: (hold ?? getSermonLayout(layout).plain) ? getHoldKey(a[id].out?.slide) : getSlideKey(a[id].out?.slide) }
         })
         return a
     })

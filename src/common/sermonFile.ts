@@ -55,8 +55,8 @@ export function isSameSermon(show: any, slide: any): boolean {
 }
 
 // making a file
-export type SermonSourceFile = { name: string; path?: string; presentation?: any; sermon?: SermonFile; folder?: string; error?: string }
-export type SermonSave = { folder: string; name: string; sermon: Omit<SermonFile, "format" | "version" | "files">; files: { name: string; path?: string; data?: string }[] }
+export type SermonSourceFile = { name: string; path?: string; hash?: string; presentation?: any; sermon?: SermonFile; folder?: string; error?: string }
+export type SermonSave = { folder: string; name: string; sermon: Omit<SermonFile, "format" | "version" | "files">; files: { name: string; path?: string; data?: string; optional?: boolean }[]; hash?: string }
 
 export type SermonCheck = { errors: string[]; warnings: string[]; animated: number; sermon: SermonFile | null }
 

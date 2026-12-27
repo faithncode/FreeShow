@@ -5,7 +5,7 @@
     import { onDestroy } from "svelte"
     import { fade, fly } from "svelte/transition"
     import { SERMON_BOXES, type SermonAnimation, type SermonTheme } from "../../../../common/sermonFile"
-    import { getCameraBox, getLayoutOrder, getSermonLayout, isTextLayout, type SermonCamera, type SermonLayout, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
+    import { getCameraBox, getLayoutOrder, getSermonLayout, isSermonLayout, isTextLayout, type SermonCamera, type SermonLayout, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
     import type { Show, Slide } from "../../../../types/Show"
     import { fitsInPlace, getLineHtml, getSermonHtml, SERMON_FORMS } from "./sermonScene"
     import { getDataUrl, getSermonFont } from "./sermonFonts"
@@ -174,12 +174,22 @@
         player?.leave(!visible)
 
         try {
-            visible = !!slide?.animation && draw(slide, previous)
+            const held = choice && isSermonLayout(choice) && getSermonLayout(choice).plain ? choice : null
+            if (held) showCamera(held)
+            visible = !!held || (!!slide?.animation && draw(slide, previous))
         } catch (err) {
             console.error("Live Sermon animation failed, the normal slide is shown:", err)
             visible = false
         }
         setShown()
+    }
+
+    // a camera without the slide is also shown when the slide has no animation
+    function showCamera(id: SermonLayoutId) {
+        art = null
+        lastPoint = 0
+        clearText(textElem!)
+        useLayout(id)
     }
 
     // what was shown stays until the next page is ready
@@ -336,11 +346,11 @@
             {#if theme.subject}<img class="corner" class:off={!!art || plain} style={place(boxes.subject)} src={src(theme.subject)} alt="" />{/if}
             {#if theme.title}<img class="corner" class:off={!!art || plain} style={place(boxes.title)} src={src(theme.title)} alt="" />{/if}
 
-            {#key shownKey}
-                {#each art?.art || [] as { file, x, y, w }, i}
-                    <img class="art" out:fly|local={{ x: -120, duration: still ? 0 : 400 }} style="--i:{450 + i * 380};{place([x, y, w])}" src={src(file)} alt="" />
-                {/each}
-            {/key}
+            <!-- a key for each slide and picture, so the old pictures go out when another slide comes -->
+            {#each (art?.art || []).map((picture, i) => ({ ...picture, i, key: `${shownKey}_${i}` })) as { file, x, y, w, i, key } (key)}
+                <!-- its own element, as going out would stop the animation that shows the picture -->
+                <div class="place" out:fly|local={{ x: -120, duration: still ? 0 : 400 }} style={place([x, y, w])}><img class="art" style="--i:{450 + i * 380};" src={src(file)} alt="" /></div>
+            {/each}
 
             <div class="text" bind:this={textElem} />
             <div class="frames" use:frames />
@@ -445,7 +455,13 @@
     .corner.off {
         opacity: 0;
     }
-    .art {
+    .place {
+        position: absolute;
+    }
+    .place .art {
+        position: static;
+        display: block;
+        width: 100%;
         clip-path: inset(-5% 100% -5% 0);
         animation: sermon-wipe 1.3s cubic-bezier(0.65, 0, 0.2, 1) calc(var(--i) * 1ms) forwards;
     }
