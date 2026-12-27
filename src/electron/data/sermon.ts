@@ -43,8 +43,10 @@ export async function openSermonSource(filePath: string, importsPath = getDataFo
     const failed = (error: string): SermonSourceFile => ({ name, error })
 
     if (path.extname(filePath).toLowerCase() !== `.${SERMON_EXTENSION}`) {
-        const presentation = await pptToShow(filePath).catch(() => null)
-        return presentation ? { name, path: filePath, hash: getHash(await readFile(filePath)), presentation } : failed("The presentation could not be read.")
+        // a changed presentation with the same name does not replace the pictures of the one before
+        const hash = getHash(await readFile(filePath).catch(() => ""))
+        const presentation = await pptToShow(filePath, `${sanitizeFileName(name)}_${hash.slice(0, 8)}`).catch(() => null)
+        return presentation ? { name, path: filePath, hash, presentation } : failed("The presentation could not be read.")
     }
 
     return withTempFolder(filePath, failed(DAMAGED), async (temp) => {

@@ -7,11 +7,11 @@ import { createFolder, getDataFolderPath, sanitizeFileName } from "../../utils/f
 
 // Extract .pptx contents (zip) and convert XML files to JSON
 // Media and fonts are streamed directly to disk to avoid OOM with large embedded videos.
-export async function pptToShow(filePath: string) {
+export async function pptToShow(filePath: string, folderName = "") {
     try {
         console.info("Starting PPT importing...")
         const rawName = path.basename(filePath, path.extname(filePath))
-        const fileName = sanitizeFileName(rawName)
+        const fileName = folderName || sanitizeFileName(rawName)
         const importsFolder = getDataFolderPath("imports", "PowerPoint")
         const contentFolder = createFolder(path.join(importsFolder, fileName))
 

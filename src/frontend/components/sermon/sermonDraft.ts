@@ -27,7 +27,35 @@ export type SermonDraft = {
 }
 
 // stays when the screen is closed
-export const sermonDraft = writable<SermonDraft | null>(null)
+export const sermonDraft = writable<SermonDraft | null>(readKept())
+
+// and when FreeShow is closed before it is saved
+const KEPT = "sermonDraft"
+function readKept(): SermonDraft | null {
+    try {
+        return JSON.parse(localStorage.getItem("sermonDraft") || "null")
+    } catch {
+        return null
+    }
+}
+
+let keepTimeout: NodeJS.Timeout | null = null
+let kept = get(sermonDraft)
+sermonDraft.subscribe((draft) => {
+    if (draft === kept) return
+    kept = draft
+    if (keepTimeout) clearTimeout(keepTimeout)
+    keepTimeout = setTimeout(() => {
+        try {
+            if (draft) localStorage.setItem(KEPT, JSON.stringify(draft))
+            else localStorage.removeItem(KEPT)
+        } catch {
+            // the pictures of a presentation alone can be too large
+            localStorage.removeItem(KEPT)
+            console.warn("Live Sermon: the draft is too large to keep, save it before closing")
+        }
+    }, 400)
+})
 
 const FONT = "MuktaMalar-ExtraBold.ttf"
 const PICTURE = /\.(jpe?g|png|webp)$/i
