@@ -1,6 +1,6 @@
 # Live Sermon: any animation, fixed camera positions
 
-Status: waiting for approval. Only throwaway samples exist. Replaces the fixed kinds of 2026-12-27-make-live-sermon-design.md.
+Status: approved by the user on 2026-12-27, with the two sections on the PSD and on variety added. Replaces the fixed kinds of 2026-12-27-make-live-sermon-design.md.
 The version with fixed kinds is kept in the branch `draft/live-sermon-fixed-kinds`.
 
 ## Why
@@ -34,6 +34,16 @@ The user turned down the first samples ("dummy clip art"). The goal is a slide t
 - Numbers, bars, lines and blocks only when they are in what the slide says. Never invented data.
 - Calm movement that ends within about 4 seconds and then stands still.
 - Colors from the sermon artwork, one strong color.
+
+## The look comes from the PSD of the week
+Before any slide, the skill reads the PSD and writes a short direction for this sermon: colors, shapes and edges, texture, how the title lettering behaves, and one way of moving that suits it (Caleb: warm watercolor, so soft wipes like a brush). Everything in the sermon follows it. Another PSD gives another direction. This is not a theme to choose from.
+
+## Variety without distraction
+- The skill plans the whole sermon first: what each slide must make clear, and the idea for it. Then it makes the slides.
+- The same idea is not used on two animated points in a row, and not more than three times in a sermon. Slides that belong together (steps of one list) share one idea on purpose.
+- It keeps a short log of the ideas and direction of each week, and reads the last four before planning, so weeks do not look the same.
+- Calm limits: one movement at a time leads, nothing loops, flashes, shakes or bounces, and nothing moves after about 4 seconds. Verses and prayers are the quiet slides.
+- A strong moment (a very large number, a full color page) at most about once in each section.
 
 ## Safety
 - Runs in a locked frame (`sandbox="allow-scripts"`, no same origin) with a policy that blocks all network.
