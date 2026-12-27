@@ -22,9 +22,18 @@ Version 1 files keep working with the drawing code that exists.
 
 ## Rules for an animation
 - Draws only inside the text area of the shot, given as `--x --y --w --h`. The rest is transparent.
-- Leaves `<p data-text="0">` and `<p data-text="1">` empty. FreeShow puts in the words from the PPT, so words can not be wrong or old. An edited slide shows its new words.
+- Leaves `<p data-text="0">` and `<p data-text="1">` empty. A part of the words can be placed on its own with `data-w="4-8"`, and together all parts must be the whole text. FreeShow puts in the words from the PPT, so words can not be wrong or old. An edited slide shows its new words.
 - Gets the colors and font of the sermon, and `start` and `leave` messages.
 - Works in every shot that has room, not only the planned one.
+
+## Look: a corporate explainer
+The user turned down the first samples ("dummy clip art"). The goal is a slide that is understood at a glance.
+- No drawn people, scenery or cartoon pictures, and no icon for decoration.
+- Type does the work: one main thing for each slide, clearly larger or stronger than the rest.
+- Motion explains the thought: the first half steps back when the second comes, a number counts up, a line fills between two ages, a step moves on.
+- Numbers, bars, lines and blocks only when they are in what the slide says. Never invented data.
+- Calm movement that ends within about 4 seconds and then stands still.
+- Colors from the sermon artwork, one strong color.
 
 ## Safety
 - Runs in a locked frame (`sandbox="allow-scripts"`, no same origin) with a policy that blocks all network.
