@@ -22,5 +22,11 @@ export function setSlideShot(showId: string, slideIds: string[], shot: SermonLay
         const live = get(outputs)[id].sermonMode ? get(outputs)[id].out?.slide : null
         return live?.id === showId && slideIds.includes(ref[live.index ?? -1]?.id)
     })
-    if (liveIds.length) refreshOut(liveIds)
+    if (!liveIds.length) return
+    // the new shot counts, not the one from the click
+    outputs.update((a) => {
+        liveIds.forEach((id) => delete a[id].sermonLayout)
+        return a
+    })
+    refreshOut(liveIds)
 }

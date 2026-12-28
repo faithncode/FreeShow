@@ -70,6 +70,7 @@ export type SermonLayoutState = {
     layout: SermonLayoutId | "art" | null // what is shown now
     camera: (ReturnType<typeof getCameraBox> & { camera: number }) | null
     atem: ReturnType<typeof getAtemBox> | null
+    take?: string // changes each time a slide is chosen, only for the ATEM link
 }
 
 export function getLayoutState(mode: SermonMode, shown: SermonLayoutState["layout"]): SermonLayoutState {

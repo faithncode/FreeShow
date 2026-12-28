@@ -661,8 +661,7 @@
         "interaction": "New interaction"
     },
     "show": {
-        "sermon_no_camera": "Show without camera",
-        "sermon_use_camera": "Use the planned camera shot",
+        "sermon_no_camera": "Go live without a camera",
         "name": "Name",
         "category": "Category",
         "arrangement": "Arrangement",
@@ -1350,7 +1349,7 @@
         "connecting": "Not connected, trying",
         "connected": "Connected",
         "error": "Not working",
-        "tip": "Moves the SuperSource boxes to the shot of the slide, and puts them back when it is turned off. Program is never changed. Do not move the boxes with another program at the same time."
+        "tip": "Moves the SuperSource boxes to the shot of the slide, and puts them back when it is turned off. For a camera without the slide, program goes to that camera, and back to the SuperSource with the next slide. Do not move the boxes with another program at the same time."
     },
     "link": {
         "title": "Linked computer",

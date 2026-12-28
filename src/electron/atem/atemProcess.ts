@@ -35,15 +35,19 @@ const atem = new Atem({ disableMultithreaded: true })
 const getSuperSource = () => atem.state?.video.superSources[0]
 const isReady = () => atem.status === AtemConnectionStatus.CONNECTED && !!getSuperSource()
 
-async function setBox(index: number, props: Partial<AtemBox>) {
+async function send(command: () => Promise<void>) {
     if (!isReady()) throw new Error("The ATEM is not connected")
     let timer: NodeJS.Timeout
     const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("The ATEM does not answer")), ANSWER_LIMIT)))
-    await Promise.race([atem.setSuperSourceBoxSettings(props, index), late]).finally(() => clearTimeout(timer))
+    await Promise.race([command(), late]).finally(() => clearTimeout(timer))
 }
 
+const setBox = (index: number, props: Partial<AtemBox>) => send(() => atem.setSuperSourceBoxSettings(props, index))
+const setProgram = (input: number) => send(() => atem.changeProgramInput(input))
+const getProgram = () => atem.state?.video.mixEffects[0]?.programInput ?? 0
+
 const getBoxes = () => [0, 1, 2, 3].map((index) => getSuperSource()!.boxes[index]).filter(Boolean) as AtemBox[]
-const mover = new AtemMover({ getBoxes, setBox }, { cameras: config.cameras, boxes: [2, 3], seconds: 0.73 }, { store, onError: (err) => isReady() && tell("connected", err.message) })
+const mover = new AtemMover({ getBoxes, setBox, getProgram, setProgram }, { cameras: config.cameras, boxes: [2, 3], seconds: 0.73 }, { store, onError: (err) => isReady() && tell("connected", err.message) })
 
 let layout: SermonLayoutState | null = null
 function move() {

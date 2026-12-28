@@ -31,10 +31,13 @@ For the person at the switcher, on a computer, tablet or phone on the same netwo
 - It asks for a password. FreeShow makes one by itself: see Settings, Connection, ControlShow, where it can be changed. After five wrong tries that device waits half a minute. Pictures of the output are only sent to devices that have given the password.
 
 ## ATEM
-Settings, Connection, **ATEM cameras for Live Sermon**: the address of the ATEM, the input of each camera, and a switch. It stays on after a restart, and shows **Connected** or **Not connected**. Not tried on a real ATEM yet: try it outside a service, with SuperSource on Preview.
+Settings, Connection, **ATEM cameras for Live Sermon**: the address of the ATEM, the input of each camera, and a switch. It stays on after a restart, and shows **Connected** or **Not connected**. Not tried on a real ATEM yet: try it outside a service, because it can change program.
 
 - In the ATEM, the SuperSource background is the input with this output of FreeShow, and the output is set to **Animated with cameras**.
-- The camera box goes to the shot of the slide. Boxes 2 and 3 are used, 1 and 4 are off meanwhile. Program, keys and macros are never changed.
+- The camera box goes to the shot of the slide. Boxes 2 and 3 are used, 1 and 4 are off meanwhile. Keys, preview and macros are never changed.
+- **Camera only:** the box grows until it fills the picture, and then program is cut from the SuperSource to that camera.
+- **The next slide you click** does the same backwards: program is cut to the SuperSource with that camera filling the picture, and then the camera moves to the shot of the slide. This also happens if somebody has put one of the four cameras on program on the ATEM.
+- Program only changes between the SuperSource and the four cameras. With anything else on program, like black or a video, it is left alone.
 - The boxes go back to how they were when it is turned off, with **Normal slides** or **Animated**, and when FreeShow is closed.
 - It runs as a process of its own, so a problem with the ATEM never stops the slides. When the ATEM comes back, the right boxes are sent again.
 - Do not move the boxes with another program (SuperSource Manager, the separate ATEM link) at the same time, and turn it on in one FreeShow only.

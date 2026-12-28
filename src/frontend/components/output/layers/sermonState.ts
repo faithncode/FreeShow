@@ -39,6 +39,30 @@ export function setSermonMode({ mode, outputId }: { mode?: SermonMode; outputId?
     return { mode, outputs: ids }
 }
 
+// goes up with every click on a slide
+export const slideTakes = writable(0)
+
+// Clicked in the list: the slide with its planned shot, or without a camera. This also ends a camera that was kept.
+// True if the slide is live already, and only its shot changes.
+export function takeSlide(slide: OutSlide, shot: "auto" | "text"): boolean {
+    slideTakes.update((a) => a + 1)
+    const key = getSlideKey(slide)
+    const ids = getOutputIds().filter((id) => get(outputs)[id].sermonMode === "camera" && getLayoutChoice(get(outputs)[id], slide) !== shot)
+    if (!ids.length) return false
+
+    const isLive = ids.every((id) => getSlideKey(get(outputs)[id].out?.slide) === key)
+    outputs.update((a) => {
+        ids.forEach((id) => {
+            if (shot === "auto") delete a[id].sermonLayout
+            else a[id].sermonLayout = { layout: shot, slide: key }
+        })
+        return a
+    })
+    return isLive
+}
+
+export const getTakeKey = () => `${getSlideKey(get(outputs)[getSermonOutputId()]?.out?.slide)}_${get(slideTakes)}`
+
 // for the slide that is shown now, the next slide has its own layout
 // a camera without the slide stays until something else is chosen, so the operator can go on with the slides
 export function setSermonLayout({ layout, hold, outputId }: { layout?: string; hold?: boolean; outputId?: string }) {

@@ -15,6 +15,7 @@
     import T from "../helpers/T.svelte"
     import MaterialButton from "../inputs/MaterialButton.svelte"
     import Loader from "../main/Loader.svelte"
+    import { takeSlide } from "../output/layers/sermonState"
     import SkeletonSlide from "../slide/SkeletonSlide.svelte"
     import Slide from "../slide/Slide.svelte"
     import Autoscroll from "../system/Autoscroll.svelte"
@@ -93,7 +94,7 @@
 
     let nextScrollTimeout: NodeJS.Timeout | null = null
     let disableAutoScroll = false
-    function slideClick(e: any, index: number) {
+    function slideClick(e: any, index: number, shot: "auto" | "text" = "auto") {
         // TODO: duplicate function of "preview:126 - updateOut"
         if ($outLocked || e.ctrlKey || e.metaKey || e.shiftKey) return
 
@@ -105,6 +106,9 @@
         checkActionTrigger(data, index)
         // allow custom actions to trigger first
         setTimeout(() => {
+            // Live Sermon: only the shot of the live slide changes
+            if (takeSlide({ id: showId, layout: activeLayout, index }, shot)) return
+
             // get line
             let outputId = getActiveOutputs($outputs, true, true, true)[0]
             let currentOutput = $outputs[outputId] || {}
@@ -521,10 +525,10 @@
 
                                 {#if hasMounted && (loaded || i < lazyLoader)}
                                     {#if currentSlide && (mode === "grid" || mode === "groups" || !slide.disabled) && (mode !== "groups" || currentSlide.group !== null || activeSlides[i] !== undefined)}
-                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} {endIndex} list={!gridMode} columns={$slidesOptions.columns} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} />
+                                        <Slide {showId} slide={currentSlide} show={currentShow} {layoutSlides} layoutSlide={slide} index={i} color={slide.color} output={activeSlides[i]} active={activeSlides[i] !== undefined} {endIndex} list={!gridMode} columns={$slidesOptions.columns} icons {altKeyPressed} disableThumbnails={isLessons && !loaded} centerPreview on:click={(e) => slideClick(e, i)} on:noCamera={(e) => slideClick(e, i, "text")} />
                                     {/if}
                                 {:else}
-                                    <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$slidesOptions.columns} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} />
+                                    <SkeletonSlide slide={currentSlide} index={i} color={slide.color} columns={$slidesOptions.columns} active={activeSlides[i] !== undefined} on:click={(e) => slideClick(e, i)} on:noCamera={(e) => slideClick(e, i, "text")} />
                                 {/if}
                             {/each}
                         {:else if $focusMode}

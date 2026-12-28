@@ -10,9 +10,20 @@ const layout = (camera, left, x, size = 600) => ({ active: true, camera: { camer
 function fake() {
     const boxes = [0, 1, 2, 3].map(box),
         log = []
+    const cuts = []
     return {
         boxes,
         log,
+        cuts,
+        program: 6000,
+        getProgram() {
+            return this.program
+        },
+        async setProgram(input) {
+            // what is in the picture at the moment of the cut
+            cuts.push([input, boxes.filter((b) => b.enabled).map((b) => [b.source, b.size, b.x, b.cropped])])
+            this.program = input
+        },
         getBoxes: () => boxes,
         setBox: async (i, p) => {
             log.push([i, { ...p }])
@@ -222,4 +233,98 @@ test("after a crash the camera stays where it is, and the boxes from before come
     assert.equal(atem.boxes.filter((a) => a.enabled).length, 1)
     await again.restore()
     assert.equal(JSON.stringify(atem.boxes), before)
+})
+
+const camera = (id) => ({ active: true, camera: { camera: id, left: 0, top: 0, width: 1920, height: 1080 }, atem: { size: 1000, x: 0, y: 0, cropped: false, cropTop: 0, cropBottom: 0, cropLeft: 0, cropRight: 0 } })
+const NONE = { active: true, camera: null, atem: null }
+const onlyFull = (id) => [[id, 1000, 0, false]]
+
+test("only the camera: program goes to it when the box fills the picture, and back with the next slide", async () => {
+    const { atem, mover } = make()
+    await mover.show(layout(1, 1420, 1200))
+    assert.deepEqual(atem.cuts, [])
+    await mover.show(camera(1))
+    assert.deepEqual(atem.cuts, [[1, onlyFull(1)]])
+    await mover.show(layout(1, 1420, 1200))
+    assert.deepEqual(atem.cuts[1], [6000, onlyFull(1)])
+    assert.equal(atem.cuts.length, 2)
+    assert.equal(atem.boxes.find((b) => b.enabled).x, 1200)
+})
+test("from one camera to another one goes through the SuperSource", async () => {
+    const { atem, mover } = make()
+    await mover.show(camera(1))
+    await mover.show(camera(4))
+    assert.deepEqual(atem.cuts, [
+        [1, onlyFull(1)],
+        [6000, onlyFull(1)],
+        [4, onlyFull(4)]
+    ])
+})
+test("a camera on program from before: the first slide starts with it filling the picture", async () => {
+    for (const next of [layout(1, 1420, 1200), layout(4, 40, -1200), NONE]) {
+        const { atem, mover } = make()
+        atem.program = 1
+        await mover.show(next)
+        assert.deepEqual(atem.cuts, [[6000, onlyFull(1)]])
+        assert.equal(atem.boxes.filter((b) => b.enabled).length, next === NONE ? 0 : 1)
+    }
+})
+test("the same shot for the next slide also takes program back from a camera", async () => {
+    const { atem, mover } = make()
+    await mover.show(layout(1, 1420, 1200))
+    atem.program = 3
+    await mover.show(layout(1, 1420, 1200))
+    assert.deepEqual(atem.cuts, [[6000, onlyFull(3)]])
+    assert.deepEqual(
+        atem.boxes.filter((b) => b.enabled).map((b) => [b.source, b.x]),
+        [[1, 1200]]
+    )
+})
+test("a camera that stays is left alone by the next slides, also if program has been changed by hand", async () => {
+    const { atem, mover } = make()
+    await mover.show(camera(1))
+    await mover.show(camera(1))
+    atem.program = 3
+    await mover.show(camera(1))
+    assert.equal(atem.cuts.length, 1)
+})
+test("anything else on program is never changed", async () => {
+    const { atem, mover } = make()
+    atem.program = 0
+    for (const next of [layout(1, 1420, 1200), camera(1), layout(4, 40, -1200), NONE, OFF]) await mover.show(next)
+    assert.deepEqual(atem.cuts, [])
+})
+test("a reconnect does not take program from a camera", async () => {
+    const { atem, mover } = make()
+    atem.program = 1
+    await mover.reconnected(layout(1, 1420, 1200))
+    assert.deepEqual(atem.cuts, [])
+    await mover.show(layout(1, 1420, 1200))
+    assert.deepEqual(atem.cuts, [[6000, onlyFull(1)]])
+})
+test("a slide clicked while the camera is still growing is not followed by a cut to the camera", async () => {
+    for (let ticks = 0; ticks < 40; ticks++) {
+        const { atem, mover } = make()
+        await mover.show(layout(1, 1420, 1200))
+        const first = mover.show(camera(1))
+        for (let i = 0; i < ticks; i++) await new Promise((r) => setImmediate(r))
+        await mover.show(layout(1, 1420, 1100))
+        await first
+        assert.equal(atem.program, 6000, `after ${ticks}`)
+        assert.equal(atem.boxes.find((b) => b.enabled).x, 1100)
+        assert.ok(atem.cuts.every(([, boxes]) => JSON.stringify(boxes) === JSON.stringify(onlyFull(1))))
+    }
+})
+test("a cut that fails is tried again", async () => {
+    const { atem, mover } = make()
+    atem.program = 1
+    const set = atem.setProgram
+    let count = 0
+    atem.setProgram = async function (input) {
+        if (!count++) throw new Error("away")
+        return set.call(this, input)
+    }
+    await mover.show(layout(1, 1420, 1200))
+    assert.equal(atem.program, 6000)
+    assert.equal(atem.boxes.find((b) => b.enabled).x, 1200)
 })

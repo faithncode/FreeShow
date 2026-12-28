@@ -1,7 +1,7 @@
 <script lang="ts">
     import { getSermonLayout, isSermonLayout } from "../../../common/sermonLayouts"
-    import { setSlideShot } from "../output/layers/sermonShot"
-    import { onMount } from "svelte"
+    import { getLayoutChoice } from "../output/layers/sermonState"
+    import { createEventDispatcher, onMount } from "svelte"
     import type { MediaStyle } from "../../../types/Main"
     import type { Item, Media, Show, Slide, SlideData } from "../../../types/Show"
     import { removeTagsAndContent } from "../../show/slides"
@@ -277,10 +277,10 @@
     // LIVE SERMON
     $: sermonShotId = slide?.sermon?.animation && Object.values($outputs).some((a) => a.sermonMode === "camera") ? slide.sermon.chosen || (slide.sermon.animation.type === "art" ? "" : slide.sermon.shot) : ""
     $: sermonShot = isSermonLayout(sermonShotId) ? getSermonLayout(sermonShotId).name : ""
-    // one click: only the slide, and again: the planned shot
-    $: canTurnCameraOff = !!sermonShot && slide?.sermon?.animation?.type !== "art" && !isLocked
-    $: noCamera = sermonShotId === "text"
-    const toggleCamera = () => setSlideShot(showId, [layoutSlide.id], noCamera ? (slide.sermon?.shot === "text" ? "side" : "") : "text")
+    // the slide itself goes live with its planned shot, the button goes live without a camera
+    $: canGoWithoutCamera = !!sermonShot && sermonShotId !== "text" && slide?.sermon?.animation?.type !== "art"
+    $: noCameraLive = canGoWithoutCamera && active && Object.values($outputs).some((a) => a.sermonMode === "camera" && a.out?.slide?.id === showId && a.out.slide.index === index && getLayoutChoice(a, a.out.slide) === "text")
+    const dispatch = createEventDispatcher()
 </script>
 
 <div class="main" class:active class:focused style="{output?.color ? 'outline: 2px solid ' + getOutputColor(output.color) + ';' : ''}width: {viewMode === 'grid' || viewMode === 'simple' || viewMode === 'groups' || noQuickEdit ? 100 / columns : 100}%;">
@@ -458,14 +458,14 @@
                         <span class="text" style={name === null || name === "." ? "opacity: 0;" : ""}>{@html name === null || name === "." ? "-" : name || "—"}</span>
 
                         {#if sermonShot}
-                            {#if canTurnCameraOff}
-                                <button class="sermonShot" class:noCamera data-title={translateText(noCamera ? "show.sermon_use_camera" : "show.sermon_no_camera")} aria-pressed={noCamera} on:mousedown|stopPropagation on:dblclick|stopPropagation on:click|stopPropagation={toggleCamera}>
-                                    <span>{sermonShot}</span>
-                                    <Icon id="videocam" size={0.9} white custom />
-                                </button>
-                            {:else}
-                                <span class="sermonShot">{sermonShot}</span>
-                            {/if}
+                            <div class="sermonShot">
+                                <span class:off={noCameraLive}>{sermonShot}</span>
+                                {#if canGoWithoutCamera}
+                                    <button class:live={noCameraLive} data-title={translateText("show.sermon_no_camera")} aria-label={translateText("show.sermon_no_camera")} on:mousedown|stopPropagation on:dblclick|stopPropagation on:click|stopPropagation={() => dispatch("noCamera")}>
+                                        <Icon id="videocam_off" size={0.9} white custom />
+                                    </button>
+                                {/if}
+                            </div>
                         {/if}
 
                         <!-- group is locked! -->
@@ -503,39 +503,39 @@
 <style>
     .sermonShot {
         position: absolute;
-        inset-inline-end: 6px;
-        max-width: 60%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        font-size: 0.75em;
-        opacity: 0.8;
-    }
-    button.sermonShot {
+        inset-inline-end: 2px;
+        max-width: 75%;
         display: flex;
         align-items: center;
         gap: 6px;
-        inset-inline-end: 2px;
-        padding: 3px 5px;
-        border: 0;
-        border-radius: 4px;
-        font-family: inherit;
-        font-weight: inherit;
-        color: inherit;
-        background: none;
-        cursor: pointer;
+        font-size: 0.75em;
     }
-    button.sermonShot span {
+    .sermonShot span {
         overflow: hidden;
         text-overflow: ellipsis;
+        white-space: nowrap;
+        opacity: 0.8;
     }
-    button.sermonShot:hover,
-    button.sermonShot:focus-visible {
-        opacity: 1;
-        background: var(--hover);
+    .sermonShot span.off {
+        opacity: 0.4;
+        text-decoration: line-through;
     }
-    button.sermonShot.noCamera :global(svg) {
-        opacity: 0.35;
+    .sermonShot button {
+        flex: none;
+        display: flex;
+        padding: 3px 7px;
+        border: 0;
+        border-radius: 4px;
+        color: inherit;
+        background: rgb(255 255 255 / 0.1);
+        cursor: pointer;
+    }
+    .sermonShot button:hover,
+    .sermonShot button:focus-visible {
+        background: rgb(255 255 255 / 0.25);
+    }
+    .sermonShot button.live {
+        background: var(--secondary);
     }
 
     .main {
