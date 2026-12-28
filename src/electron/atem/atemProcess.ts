@@ -2,7 +2,7 @@
 import { Atem, AtemConnectionStatus } from "atem-connection"
 import { readFileSync, rmSync, writeFileSync } from "fs"
 import type { AtemLinkConfig, AtemStatus } from "../../types/AtemLink"
-import type { SermonLayoutState } from "../../common/sermonLayouts"
+import { SERMON_MOVE, type SermonLayoutState } from "../../common/sermonLayouts"
 import { AtemMover, type AtemBox, type AtemStore } from "./atemMover"
 
 const port = (process as any).parentPort
@@ -47,7 +47,7 @@ const setProgram = (input: number) => send(() => atem.changeProgramInput(input))
 const getProgram = () => atem.state?.video.mixEffects[0]?.programInput ?? 0
 
 const getBoxes = () => [0, 1, 2, 3].map((index) => getSuperSource()!.boxes[index]).filter(Boolean) as AtemBox[]
-const mover = new AtemMover({ getBoxes, setBox, getProgram, setProgram }, { cameras: config.cameras, boxes: [2, 3], seconds: 0.73 }, { store, onError: (err) => isReady() && tell("connected", err.message) })
+const mover = new AtemMover({ getBoxes, setBox, getProgram, setProgram }, { cameras: config.cameras, boxes: [2, 3], seconds: SERMON_MOVE }, { store, onError: (err) => isReady() && tell("connected", err.message) })
 
 let layout: SermonLayoutState | null = null
 function move() {

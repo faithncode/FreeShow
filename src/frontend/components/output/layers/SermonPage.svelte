@@ -3,9 +3,10 @@
 
 <script lang="ts">
     import { onDestroy } from "svelte"
+    import { cubicInOut } from "svelte/easing"
     import { fade, fly } from "svelte/transition"
     import { SERMON_BOXES, type SermonAnimation, type SermonTheme } from "../../../../common/sermonFile"
-    import { getCameraBox, getLayoutOrder, getSermonLayout, isSermonLayout, isTextLayout, type SermonCamera, type SermonLayout, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
+    import { getCameraBox, getLayoutOrder, getSermonLayout, getWayOut, isSermonLayout, isTextLayout, SERMON_MOVE, type SermonCamera, type SermonLayout, type SermonLayoutChoice, type SermonLayoutId } from "../../../../common/sermonLayouts"
     import type { Show, Slide } from "../../../../types/Show"
     import { fitsInPlace, getLineHtml, getSermonHtml, SERMON_FORMS } from "./sermonScene"
     import { getDataUrl, getSermonFont } from "./sermonFonts"
@@ -297,10 +298,21 @@
         setShown()
     }
 
+    // the title and the subject go to the other side without being seen over the words
+    const FAR = 300
+    let pageElem: HTMLElement | undefined
+    function hideOnTheWay(from: { title: number[]; subject: number[] }, to: { title: number[]; subject: number[] }) {
+        if (still || !visible || art || plain) return
+        if (Math.max(Math.abs(from.title[0] - to.title[0]), Math.abs(from.subject[0] - to.subject[0])) < FAR) return
+        pageElem?.querySelectorAll(".corner").forEach((elem) => elem.animate([{ opacity: 1 }, { opacity: 0, offset: 0.25 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], SERMON_MOVE * 1000))
+    }
+
     function useLayout(id: SermonLayoutId) {
-        layoutId = shownLayout = id
-        boxes = getBoxes(id, theme)
         const layout = getSermonLayout(id)
+        const newBoxes = getBoxes(id, theme)
+        if (!layout.plain) hideOnTheWay(boxes, newBoxes)
+        layoutId = shownLayout = id
+        boxes = newBoxes
         camera = layout.camera
         plain = !!layout.plain
     }
@@ -402,13 +414,15 @@
     $: colors = Object.entries(theme.colors || {})
         .map(([key, value]) => `--${key}:${value};`)
         .join("")
+    // another camera comes from the side, and the one before it leaves, just like in the switcher
+    const aside = (_elem: HTMLElement, camera: SermonCamera) => ({ duration: still ? 0 : SERMON_MOVE * 1000, easing: cubicInOut, css: (_t: number, u: number) => `transform: translateX(${u * getWayOut(getCameraBox(camera))}px)` })
     const place = (box: number[]) => `left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;${box[3] ? `height:${box[3]}px;` : ""}`
 </script>
 
 <div class="sermon" class:visible class:covering class:still bind:clientWidth={width} bind:clientHeight={height} out:fade={{ duration: fadeDuration }} data-sermon={visible ? animation?.type : "off"}>
     {#if covering && !ready && src(theme.background)}<img class="cover" src={src(theme.background)} alt="" />{/if}
     {#if ready}
-        <div class="page" style="{colors}transform: translate(-50%, -50%) scale({Math.min(width / 1920, height / 1080)});font-family: '{fontName}';">
+        <div class="page" bind:this={pageElem} style="{colors}--move: {SERMON_MOVE}s;transform: translate(-50%, -50%) scale({Math.min(width / 1920, height / 1080)});font-family: '{fontName}';">
             <img class="full" src={src(theme.background)} alt="" />
 
             {#if sweep}
@@ -432,17 +446,17 @@
 
             <div class="text" bind:this={textElem} />
             <div class="frames" use:frames />
-            {#if camera}
+            {#each camera ? [camera] : [] as camera (camera.camera)}
                 {@const box = getCameraBox(camera)}
                 <!-- the switcher puts the camera here -->
-                <div class="camera" style={place([box.left, box.top, box.width, box.height])}>
+                <div class="camera" transition:aside|local={camera} style={place([box.left, box.top, box.width, box.height])}>
                     {#if (still || samples) && theme.cameras?.[camera.camera]}
                         <img src={src(theme.cameras[camera.camera])} style="width: {1920 * camera.scale}px;left: {-camera.from[0] * camera.scale}px;top: {-camera.from[1] * camera.scale}px;" alt="" />
                     {:else if still || samples}
                         <span>Camera {camera.camera}</span>
                     {/if}
                 </div>
-            {/if}
+            {/each}
         </div>
     {/if}
 </div>
@@ -522,15 +536,17 @@
     .corner {
         transition:
             opacity 0.4s,
-            left 0.73s cubic-bezier(0.65, 0, 0.35, 1),
-            top 0.73s cubic-bezier(0.65, 0, 0.35, 1),
-            width 0.73s cubic-bezier(0.65, 0, 0.35, 1);
+            left var(--move) cubic-bezier(0.65, 0, 0.35, 1),
+            top var(--move) cubic-bezier(0.65, 0, 0.35, 1),
+            width var(--move) cubic-bezier(0.65, 0, 0.35, 1);
     }
     .camera {
         position: absolute;
         overflow: hidden;
         outline: 5px solid var(--accent);
-        transition: all 0.73s cubic-bezier(0.65, 0, 0.35, 1);
+        transition-property: left, top, width, height;
+        transition-duration: var(--move);
+        transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
     }
     .camera span {
         position: absolute;

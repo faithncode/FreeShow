@@ -2,6 +2,7 @@
 // A page is made ready out of sight, and replaces the one before it only when all checks are good.
 import type { SermonTexts } from "../../../../common/sermonFile"
 import { checkFrameReport, type FrameArea } from "../../../../common/sermonFrame"
+import { SERMON_MOVE } from "../../../../common/sermonLayouts"
 
 const ANSWER_LIMIT = 2500
 const PING = 1000
@@ -42,6 +43,7 @@ export class SermonPlayer {
     private preparing = 0
     private current: HTMLIFrameElement | null = null
     private lastRequest = ""
+    private lastArea: FrameArea | null = null
     private heartbeat: NodeJS.Timeout | null = null
     private lastLook: NodeJS.Timeout | null = null
     private asked = 0
@@ -117,7 +119,9 @@ export class SermonPlayer {
                 problems = checkFrameReport(report, text, area, verse)
                 if (problems.length || turn !== this.turn) continue
 
-                this.replace(frame)
+                if (again && !still && this.lastArea) this.glide(frame, this.lastArea, area)
+                else this.replace(frame)
+                this.lastArea = area
                 this.lastRequest = request
                 if (!still && !again) this.send(frame, { type: "play" })
                 if (!still) this.watch(frame, text, area, verse)
@@ -149,6 +153,37 @@ export class SermonPlayer {
         window.removeEventListener("message", this.receive)
         this.waiting.clear()
         this.host.replaceChildren()
+    }
+
+    // The same words go to another place: the old and the new page move together. The old words are gone before the new ones come, so they are never over each other
+    private glide(frame: HTMLIFrameElement, from: FrameArea, to: FrameArea) {
+        const old = this.current!
+        this.stopWatching()
+        this.current = frame
+        frame.style.opacity = "1"
+
+        const x = to[0] - from[0]
+        const y = to[1] + to[3] / 2 - (from[1] + from[3] / 2)
+        const options: KeyframeAnimationOptions = { duration: SERMON_MOVE * 1000, easing: "cubic-bezier(0.65, 0, 0.35, 1)" }
+        frame.animate(
+            [
+                { transform: `translate(${-x}px, ${-y}px)`, opacity: 0 },
+                { opacity: 0, offset: 0.48 },
+                { opacity: 1, offset: 0.88 },
+                { transform: "none", opacity: 1 }
+            ],
+            options
+        )
+        old.animate(
+            [
+                { transform: "none", opacity: 1 },
+                { opacity: 1, offset: 0.12 },
+                { opacity: 0, offset: 0.48 },
+                { transform: `translate(${x}px, ${y}px)`, opacity: 0 }
+            ],
+            { ...options, fill: "forwards" }
+        )
+        setTimeout(() => old.remove(), SERMON_MOVE * 1000)
     }
 
     private replace(frame: HTMLIFrameElement) {

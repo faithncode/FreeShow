@@ -55,6 +55,12 @@ export function getCameraBox({ from, scale, left, top }: SermonCamera) {
     return { left, top, width: (from[2] - from[0]) * scale, height: (from[3] - from[1]) * scale }
 }
 
+// The camera, its frame, the words and the pictures all move with this time, and slow at both ends (cubic)
+export const SERMON_MOVE = 0.9
+
+// how far a camera is from just outside the picture, on the side it is nearest to
+export const getWayOut = ({ left, width }: { left: number; width: number }) => (left + width / 2 < 960 ? -(left + width + 40) : 1920 - left + 60)
+
 // SuperSource box in the whole numbers used by ATEM switchers: position x100, size x1000, crop x1000. The picture is 32 x 18 units.
 export function getAtemBox({ from, scale, left, top }: SermonCamera) {
     const centerX = left - from[0] * scale + 960 * scale

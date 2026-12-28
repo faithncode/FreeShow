@@ -1,7 +1,7 @@
 // Moves the camera boxes of the ATEM SuperSource to the layout that Live Sermon shows. A camera without the slide ends on the camera itself: the box fills the picture, and then program is cut from the SuperSource to that camera.
 // A slide starts the other way around. Program is only changed between the SuperSource and the four cameras, anything else on program is left alone.
 // One worker does everything in order and always goes to the newest layout, so two moves can never mix.
-import type { SermonLayoutState } from "../../common/sermonLayouts"
+import { getWayOut, type SermonLayoutState } from "../../common/sermonLayouts"
 
 export type AtemBox = { enabled: boolean; source: number; size: number; x: number; y: number; cropped: boolean; cropTop: number; cropBottom: number; cropLeft: number; cropRight: number }
 export type AtemBoxes = { getBoxes(): AtemBox[]; setBox(index: number, props: Partial<AtemBox>): Promise<void>; getProgram(): number; setProgram(input: number): Promise<void> }
@@ -17,6 +17,8 @@ type Wanted = Place | { box: null } | null
 // input of the SuperSource
 export const SUPER_SOURCE = 6000
 const FRAME = 1000 / 30
+// between two steps of a move, less than a picture of 50 per second
+const STEP = 18
 // the ATEM has drawn the box before the cut
 const SETTLE = 80
 const FULL = { size: 1000, x: 0, y: 0, cropped: false, cropTop: 0, cropBottom: 0, cropLeft: 0, cropRight: 0 }
@@ -52,7 +54,7 @@ export class AtemMover {
     constructor(
         private atem: AtemBoxes,
         private config: AtemMoverConfig,
-        private options: { wait?: (ms: number) => Promise<void>; store?: AtemStore; onError?: (err: Error) => void } = {}
+        private options: { wait?: (ms: number) => Promise<void>; now?: () => number; store?: AtemStore; onError?: (err: Error) => void } = {}
     ) {
         this.indexes = config.boxes.map((number) => number - 1)
     }
@@ -183,9 +185,7 @@ export class AtemMover {
 
     // the box just outside the picture, on the side it is nearest to
     private outside({ box, camera }: Place): AtemBox {
-        const units = (camera.width + 40) / 60
-        const isLeft = camera.left + camera.width / 2 < 960
-        return { ...box, x: Math.round(box.x + (isLeft ? -(camera.left / 60 + units) : (1920 - camera.left) / 60 + 1) * 100) }
+        return { ...box, x: Math.round(box.x + (getWayOut(camera) / 60) * 100) }
     }
 
     private async move(wanted: Place | { box: null }) {
@@ -197,18 +197,19 @@ export class AtemMover {
         if (next && !glide) this.active = 1 - this.active
         const coming = next ? { index: this.indexes[this.active], from: glide ? old!.box : this.outside(next), to: next.box } : null
 
-        const steps = Math.max(1, Math.round(this.config.seconds * 30))
-        for (let step = glide ? 1 : 0; step <= steps; step++) {
-            const t = ease(step / steps)
-            if (leaving) await this.atem.setBox(leaving.index, between(leaving.from, leaving.to, t))
-            if (coming) {
-                const box = between(coming.from, coming.to, t)
-                await this.atem.setBox(coming.index, box)
-                this.now = { box, camera: next!.camera }
-            }
+        // by the clock, so a slow answer of the ATEM makes it less fine but never later than the page
+        const clock = this.options.now || (() => performance.now())
+        const start = clock()
+        for (let done = 0; ;) {
+            const time = clock()
+            done = Math.min(1, (time - start) / (this.config.seconds * 1000))
+            const t = ease(done)
+            const box = coming ? between(coming.from, coming.to, t) : null
+            await Promise.all([leaving && this.atem.setBox(leaving.index, between(leaving.from, leaving.to, t)), coming && this.atem.setBox(coming.index, box!)])
+            if (box) this.now = { box, camera: next!.camera }
             // a newer layout goes on from where the camera is now
-            if (!same(this.wanted, wanted)) break
-            if (step < steps) await this.wait(FRAME)
+            if (!same(this.wanted, wanted) || done === 1) break
+            await this.wait(Math.max(1, STEP - (clock() - time)))
         }
         if (leaving) await this.atem.setBox(leaving.index, { enabled: false })
         if (!coming) this.now = null

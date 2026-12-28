@@ -31,9 +31,16 @@ function fake() {
         }
     }
 }
+// the time only goes on while waiting
+let clock = 0
+const now = () => clock
+const tickBy = (ms) => {
+    clock += ms
+    return new Promise((r) => setImmediate(r))
+}
 const make = () => {
     const atem = fake()
-    return { atem, mover: new AtemMover(atem, config, { wait: () => new Promise((r) => setImmediate(r)) }) }
+    return { atem, mover: new AtemMover(atem, config, { now, wait: tickBy }) }
 }
 
 test("a camera comes in, and the other boxes are off", async () => {
@@ -126,7 +133,7 @@ test("a new layout at any moment ends with one camera, also when the ATEM is slo
             await tick(3)
             return set(i, p)
         }
-        const mover = new AtemMover(atem, config, { wait: () => tick(1) })
+        const mover = new AtemMover(atem, config, { now, wait: tickBy })
         mover.show(layout(1, 1420, 1200))
         await tick(n)
         await mover.show(n % 2 ? layout(1, 1040, 0, 1000) : layout(4, 40, -1200))
@@ -170,7 +177,7 @@ test("after a crash the first boxes are put back, not the camera boxes", async (
     const atem = fake(),
         store = memory(),
         before = JSON.stringify(atem.boxes),
-        options = { store, wait: () => tick(1) }
+        options = { store, now, wait: tickBy }
     await new AtemMover(atem, config, options).show(layout(1, 1420, 1200))
     const again = new AtemMover(atem, config, options)
     await again.show(layout(4, 40, -1200))
@@ -182,7 +189,7 @@ test("after a crash, starting with the animations off puts the boxes back", asyn
     const atem = fake(),
         store = memory(),
         before = JSON.stringify(atem.boxes),
-        options = { store, wait: () => tick(1) }
+        options = { store, now, wait: tickBy }
     await new AtemMover(atem, config, options).show(layout(1, 1420, 1200))
     await new AtemMover(atem, config, options).reconnected()
     assert.equal(JSON.stringify(atem.boxes), before)
@@ -224,7 +231,7 @@ test("after a crash the camera stays where it is, and the boxes from before come
     const atem = fake()
     const before = JSON.stringify(atem.boxes)
     let kept = null
-    const options = { store: { load: () => kept, save: (a) => (kept = JSON.parse(JSON.stringify(a))), clear: () => (kept = null) }, wait: () => new Promise((r) => setImmediate(r)) }
+    const options = { store: { load: () => kept, save: (a) => (kept = JSON.parse(JSON.stringify(a))), clear: () => (kept = null) }, now, wait: tickBy }
     await new AtemMover(atem, config, options).show(layout(1, 1420, 1200))
     atem.log.length = 0
     const again = new AtemMover(atem, config, options)
@@ -327,4 +334,18 @@ test("a cut that fails is tried again", async () => {
     await mover.show(layout(1, 1420, 1200))
     assert.equal(atem.program, 6000)
     assert.equal(atem.boxes.find((b) => b.enabled).x, 1200)
+})
+
+test("a slow ATEM still ends in time", async () => {
+    const { atem, mover } = make()
+    await mover.show(layout(1, 1420, 1200))
+    const set = atem.setBox
+    atem.setBox = async (i, p) => {
+        clock += 45
+        return set(i, p)
+    }
+    const start = clock
+    await mover.show(layout(1, 1040, 0))
+    assert.ok(clock - start < 200 + 2 * 46, `${clock - start} ms`)
+    assert.equal(atem.boxes[2].x, 0)
 })
